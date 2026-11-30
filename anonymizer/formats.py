@@ -162,7 +162,7 @@ def redact_text(data, suffix, rules):
         if root.getroottree().docinfo.doctype:
             raise FormatError("xml_dtd", "XML obsahuje nepodporované DTD.")
         for node in root.iter():
-            if rules.find(node.tag) or any(rules.find(key) for key in node.attrib):
+            if rules.find(node.tag, generic=False) or any(rules.find(key, generic=False) for key in node.attrib):
                 raise FormatError("xml_sensitive_name", "Citlivý údaj je součástí názvu prvku XML.")
             if node.text:
                 node.text = transform(node.text, rules)

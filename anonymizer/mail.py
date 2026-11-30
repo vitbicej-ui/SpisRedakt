@@ -205,7 +205,7 @@ def check(message, rules):
         if name in ADDRESS_HEADERS:
             continue
         if name.lower() not in {"content-type", "content-transfer-encoding", "content-disposition",
-                                "content-id", "mime-version", "date"} and rules.find(value):
+                                "content-id", "mime-version", "date"} and rules.find(value, generic=False):
             raise ValueError("Kontrola hlavičky e-mailu našla zbývající údaj.")
     for part in message.walk():
         if part.get_content_type() == "text/plain" and part.get_content_disposition() != "attachment":

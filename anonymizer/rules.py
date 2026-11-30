@@ -38,6 +38,10 @@ RULES = {
     # Passport and ID card also without a colon ("Preukaz č. AB123456"); the number must contain a digit.
     "DOKLAD2": (r"(?:(?:OP|(?i:pas|pasu|doklad|dokladu|průkaz|průkazu|preukaz|preukazu))\s*(?:(?i:č)\.\s*)?:?\s*)"
                 r"((?=[A-Z0-9]*\d)[A-Z0-9]{6,12})\b"),
+    # Web address with an optional scheme and path; e-mail domains are left to EMAIL ("@" before them).
+    # The reserved .test domain is never a real site (see web_matches for further exceptions).
+    "WEB": (r"(?<![\w@.-])(?:https?://)?(?:[\w-]{2,}\.)+(?:cz|sk|com|net|org|eu|info)(?![\w-])"
+            r"(?:/[\w\-./?=&%#~]*[\w/])?"),
     "DS": r"(?:ID[ \t]+DS|datov\w+[ \t]+schránk\w+)\s*:?\s*([a-z0-9]{7})\b",
     "DOKLAD": r"(?:(?:OP|pas|doklad)\s*(?:č\.\s*)?:\s*)([A-Z0-9]{6,12})\b",
     "ICO": r"(?<!\w)(?:IČO?|identifikační[ \t]+číslo(?:[ \t]+osoby)?)\s*:?\s*((?:\d[ \t\u00a0]?){7}\d)(?![ \t\u00a0]?\d)",
@@ -182,6 +186,22 @@ def rc_matches(text):
         slash = find("/", slash + 1)
 
 
+# Sites of courts and public bodies identify no person; a capitalized "Firma.cz" is a brand name.
+PUBLIC_DOMAINS = ("justice.cz", "gov.cz", "cuzk.cz", "cssz.cz", "mvcr.cz", "nsoud.cz", "nssoud.cz", "usoud.cz",
+                  "ekcr.cz", "cnb.cz", "mfcr.cz", "czso.cz", "financnisprava.cz", "mpsv.cz", "uradprace.cz")
+
+
+def web_matches(text):
+    for match in COMPILED["WEB"].finditer(text):
+        value = match[0].casefold()
+        host = value.split("://")[-1].split("/")[0]
+        if not value.startswith(("http", "www.")) and match[0][0].isupper():
+            continue
+        if any(host == domain or host.endswith("." + domain) for domain in PUBLIC_DOMAINS):
+            continue
+        yield match
+
+
 RC_CTX_START = re.compile(cls("r"))
 CZ_START = re.compile(cls("c") + cls("z") + "|" + cls("s") + cls("k"))
 PHONE_START = re.compile(r"\(?(?:\+|00)4|[2-7]\d")
@@ -211,6 +231,7 @@ SCANNERS = {
     "SPZ": lambda text: anchored(COMPILED["SPZ"], SPZ_START, text),
     "DOKLAD2": lambda text: anchored(COMPILED["DOKLAD2"], DOKLAD2_START, text),
     "DS": lambda text: anchored(COMPILED["DS"], DS_START, text),
+    "WEB": lambda text: web_matches(text) if "." in text else (),
     **{kind: (lambda text, kind=kind: COMPILED[kind].finditer(text)) for kind in ("UCET2", "VIN")},
 }
 
@@ -276,23 +297,25 @@ class Rules:
             patterns.append("(" + r"[ \t\n]+".join(re.escape(word) for word in variant.split()) + ")")
         self.custom = re.compile(r"(?<!\w)(?:" + "|".join(patterns) + r")(?!\w)", re.I) if patterns else None
 
-    def find(self, text, contexts=True, ocr=False):
+    def find(self, text, contexts=True, ocr=False, generic=True):
         """Findings in ``text``; unusual spaces and invisible characters do not hide a value.
 
         The rules run on a normalized copy (no-break and other spaces become a space, soft
         hyphens and zero-width characters are dropped) and the spans are mapped back, so
         "Jan\xa0Novák" or "850314\xad2010" are found and replaced in the original text.
+        ``generic=False`` skips web addresses, for technical strings (XML names and attributes, mail
+        headers) that are full of vendor domains.
         """
         normalized, origin = normalize_for_rules(text)
         if origin is None:
-            return self._find(text, contexts, ocr)
+            return self._find(text, contexts, ocr, generic)
         mapped = []
-        for item in self._find(normalized, contexts, ocr):
+        for item in self._find(normalized, contexts, ocr, generic):
             start, end = origin[item.start], origin[item.end - 1] + 1
             mapped.append(Finding(start, end, item.kind, item.identity))
         return mapped
 
-    def _find(self, text, contexts=True, ocr=False):
+    def _find(self, text, contexts=True, ocr=False, generic=True):
         candidates = [(start, end, kind, key(identity))
                       for start, end, kind, identity in contextual_findings(
                           text, self.surnames, self.families, contexts, self.given_identities())]
@@ -301,6 +324,8 @@ class Rules:
                 variant = self.variants[match.lastindex - 1]
                 candidates.append((*match.span(), "VLASTNI", self.aliases[variant]))
         for kind, scan in SCANNERS.items():
+            if kind == "WEB" and not generic:
+                continue
             for match in scan(text):
                 group = 1 if match.lastindex else 0
                 identity = key(match[group])

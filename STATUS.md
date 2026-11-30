@@ -65,7 +65,7 @@ Dev: 4 DOCX zadrženy (`office_name_attribute_sensitive`). Na dev převažují �
 v „Exekutorský úřad Praha 5“. Neověřitelné výskyty (OCR je ve vstupu nepřečte): dev 161, test 138.
 
 **Plán kroku 2 (každá položka zvlášť, test RED→GREEN, celá sada, snímek, evaluate dev, README, STATUS):**
-1. [ ] WEB s find(generic=False) ve všech volajících
+1. [x] WEB s find(generic=False) ve všech volajících (2026-12-01): nový druh `WEB` (`[Wn]`), `Rules.find(..., generic=False)` přeskočí WEB v atributech Office a ODF, názvech XML a hlavičkách e-mailu. Ponechány weby veřejné správy (`PUBLIC_DOMAINS`), domény velkým písmenem (značka) a `.test` – tak to vyžadují existující testy `OcrAtSignTests` a `EmailLookalikeTests`. Celá sada OK, snímek: jen nález WEB v D18 a legenda (reference obnovena). Dev beze změny (korpus WEB neobsahuje).
 2. [ ] firma následovaná textem (COMPANY / organisation_findings)
 3. [ ] samotné město za „bydlí v“ / „bytem“
 4. [ ] učení příjmení, firem a značek napříč dávkou (jen rozdíl proti main)

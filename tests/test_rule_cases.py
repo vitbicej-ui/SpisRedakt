@@ -12,7 +12,7 @@ from anonymizer.rules import Rules  # noqa: E402
 EXPECTED = [
     [("1AB 2345", "SPZ")],
     [("WVWZZZ1JZXW000001", "VIN")],
-    [],  # WEB is not ported yet (needs generic=False for technical strings), see STATUS.md
+    [("www.priklad-firma.cz", "WEB")],
     [("abc1234", "DS")],
     [("123456789/0100", "UCET")],
     [("SK31 1200 0000 1987 4263 7541", "IBAN")],
@@ -44,8 +44,31 @@ class RuleCaseTests(unittest.TestCase):
     def test_labels_of_new_kinds_have_a_legend(self):
         from anonymizer import markdown
         legend = {short for short, _ in markdown.LEGEND}
-        for kind in ("SPZ", "VIN", "DS"):
+        for kind in ("SPZ", "VIN", "DS", "WEB"):
             self.assertIn(markdown.SHORT[kind], legend)
+
+    def test_web_address_is_skipped_in_technical_strings(self):
+        rules = Rules()
+        self.assertEqual([item.kind for item in rules.find("Podrobnosti: https://exekutor-vzor.cz/spis")], ["WEB"])
+        for text in ("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "example.test"):
+            self.assertEqual(rules.find(text, generic=False), [], text)
+
+    def test_docx_with_web_address_is_released(self):
+        import tempfile
+        from docx import Document
+        from anonymizer.batch import process_folders
+        with tempfile.TemporaryDirectory() as folder:
+            source, target = Path(folder, "in"), Path(folder, "out")
+            source.mkdir()
+            target.mkdir()
+            document = Document()
+            document.add_paragraph("Více na www.exekutor-vzor.cz a podatelna@example.test.")
+            document.save(source / "web.docx")
+            [(_, destination, reason)] = list(process_folders(source, target))
+            self.assertIsNotNone(destination, reason)
+            text = " ".join(paragraph.text for paragraph in Document(destination).paragraphs)
+            self.assertNotIn("exekutor-vzor", text)
+            self.assertNotIn("podatelna", text)
 
 
 if __name__ == "__main__":

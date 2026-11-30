@@ -1456,7 +1456,8 @@ class ProcessingTests(unittest.TestCase):
             "INITIAL_LAST": (czech.initial_last_matches, czech.INITIAL_LAST),
         }
         for kind, scan in rules_module.SCANNERS.items():
-            plain[kind] = (scan, rules_module.COMPILED[kind])
+            if kind != "WEB":  # WEB filters its matches on purpose (public sites, brands), see test_rule_cases
+                plain[kind] = (scan, rules_module.COMPILED[kind])
         found = dict.fromkeys(plain, 0)
         # Kinds that the random fragments rarely build: one fixed sentence each, with its own boundaries.
         fixed = ["Vozidlo, RZ 1AB 2345, a VIN WVWZZZ1JZXW000001.", "ID DS: abc1234.",

@@ -660,7 +660,7 @@ def redact_part(name, root, suffix, rules, columns, dropped, hidden=frozenset())
             name = etree.QName(attr).localname
             if name in TECHNICAL_ATTRIBUTES or (name == "val" and local in TECHNICAL_ELEMENTS):
                 continue
-            if rules.find(value):
+            if rules.find(value, generic=False):
                 raise ValueError("Citlivý údaj v názvu nebo popisku vyžaduje ruční úpravu.")
 
 
