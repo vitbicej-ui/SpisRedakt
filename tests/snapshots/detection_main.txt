@@ -1,0 +1,151 @@
+# vydáno 2 z 2
+# úniky
+Úniky: 0
+# markdown
+# Anonymizovaný spis
+SpisRedakt 0.9.0. Automatická anonymizace nezaručuje odstranění všech osobních údajů; nepřímou identifikaci z kontextu musí posoudit člověk.
+## Legenda
+[O…] osoba · [A…] adresa · [RC…] rodné číslo · [N…] datum narození · [T…] telefon · [E…] e-mail · [U…] účet · [DK…] doklad · [IC…] IČO · [SZ…] spisová značka · [CI…] dlouhé číslo ze skenu, možný údaj
+## Obsah
+D1 DOCX, ~221 tok.
+D2 DOC, ~77 tok.
+D3 DOCX, ~352 tok.
+D4 PDF, 4 s., 2026-06-17, ~234 tok.
+D5 ODT, ~133 tok.
+D6 RTF, ~123 tok.
+D7 PDF, 2 s., 2026-06-10, ~92 tok.
+D8 TIFF, 2 s., 2026-06-15, ~50 tok.
+D9 XLSX, ~219 tok.
+D10 EML, 2026-06-16, ~48 tok.
+D11 DOCX, příloha D10, ~40 tok.
+D12 EML, 2026-06-16, ~56 tok.
+D13 PNG, ~25 tok.
+D14 DOCX, ~40 tok.
+D15 TXT, ~13 tok.
+D16 PDF, 1 s., ~38 tok.
+D17 PDF, 1 s., ~6 tok.
+Celkem ~2 126 tokenů (odhad: znaky / 3)
+## D1 (DOCX)
+Záhlaví: Okresní soud v Kolíně, sp. zn. [SZ1]
+Zápatí: strana 1
+ŽALOBA o zaplacení částky 184 500 Kč s příslušenstvím
+Žalobce: pan [O1], nar. [N1], bytem [A1], tel. [T1], e-mail [E1]. IČO: [IC1], č. ú. [U1].
+Žalovaný: [O2], rodné číslo [RC1], bytem [A2], OP č.: [DK1].
+Žalobce je zastoupen advokátem Mgr. [O3], tel. [T2], [E2].
+Při předání vozidla byl přítomen svědek [O4], který může potvrdit stav tachometru. Rozdíl mezi dohodnutou a skutečnou částkou nebyl malý rozdíl, ale celých 40 000 Kč.
+Účastníci řízení:
+|Jméno a příjmení|Datum narození|Telefon|Poznámka|
+|[O1]|[N1]|[T1]|žalobce|
+|[O2]|[N2]|[T3]|žalovaný|
+|[O5]|[N3]|[T4]|svědek|
+|[O6]|[N4]|[T5]|svědkyně|
+## D2 (DOC)
+PŘIHLÁŠKA POHLEDÁVKY
+ŽALOBCE: [O7], nar. [N5], IČO: [IC2]
+Sídlo: [A3], telefon [T6], e-mail [E3]
+Pohledávka vůči dlužníkovi [O2] vznikla ze smlouvy o dílo. [O7] žádá úhradu na účet [U2].
+Zástupce: Ing. [O5], [O5] potvrdil převzetí.
+## D3 (DOCX)
+Záhlaví: Okresní soud v Kolíně, sp. zn. [SZ1]
+Zápatí: strana 1
+PROTOKOL O VÝSLECHU
+Obžalovaný [O2] mlčel. [O2] pak řekl, že s tím nemá nic společného. Soud se [O2] zeptal na noc z 12. na 13. března 2026 a [O2] byla přečtena předchozí výpověď.
+Obhájce [O2] upozornil, že s [O2] nebyl výslech předem projednán. Osobní údaje: nar. [N2], rodné číslo [RC1], bytem [A2], telefon [T3], [E4].
+Svědek [O8] potvrdil, že viděl [O8] před domem, kde [O8] poté odešel a svědek [O8] nebyl zraněn.
+Paní [O6] vypověděla, že [O6] ani jejího manžela [O5] neznala. [O5] sdělil, že mluvil s [O6] jen jednou.
+§6 Poučení: Proti tomuto rozhodnutí je možno podat odvolání do patnácti dnů od jeho doručení ke Krajskému soudu v Praze prostřednictvím Okresního soudu v Kolíně. Odvolání musí směřovat proti všem výrokům, musí být odůvodněno a musí z něj být zřejmé, kdo je podává, které věci se týká a co sleduje. Nesplní-li povinný, co mu ukládá toto rozhodnutí, může se oprávněný domáhat výkonu rozhodnutí.
+JUDr. [O9], soudkyně
+Shodu s prvopisem potvrzuje [O10], vedoucí kanceláře.
+## D4 (PDF, 4 s.)
+Záhlaví: Okresní soud v Kolíně, sp. zn. [SZ1]
+[s. 1]
+ROZSUDEK JMÉNEM REPUBLIKY
+Okresní soud v Kolíně rozhodl samosoudkyní JUDr. [O9] ve věci žalobce [O1], nar. [N1], bytem [A1], proti žalovanému [O2], nar. [N2], bytem [A2], o zaplacení 184 500 Kč, takto:
+[s. 2]
+Žalovaný je povinen zaplatit žalobci do tří dnů částku 184 500 Kč na účet [U1]. Odůvodnění: Žalobce tvrdil, že se [O2] zavázal předat vozidlo. [O2] to popřel. Svědek [O1] podle [O2] nemluvil pravdu, soud však uvěřil svědku [O4] a slyšel i [O14].
+[s. 3]
+[shodné s D3 §6]
+[s. 4]
+V Kolíně dne 17. 6. 2026 JUDr. [O9], soudkyně
+Shodu s prvopisem potvrzuje [O10], vedoucí kanceláře. Kontakt na kancelář: [T2], [E4]. Rodné číslo žalovaného [RC1].
+## D5 (ODT)
+Okresní soud v Kolíně, sp. zn. [SZ1]
+PLATEBNÍ ROZKAZ
+Žalobkyně [O6], nar. [N4], bytem [A4], e-mail [E5], tel. [T5], rodné číslo [RC2].
+Žalovaný [O8], nar. [N6], bytem [A5], OP č.: [DK2], č. ú. [U3], telefon [T7], [E6].
+Podle svědka [O8] byl rozdíl v ceně jen malý rozdíl a svědek [O8] to potvrdil i podruhé.
+[shodné s D3 §6]
+JUDr. [O9], soudkyně
+Shodu s prvopisem potvrzuje [O10], vedoucí kanceláře.
+## D6 (RTF)
+PROTOKOL O JEDNÁNÍ
+Okresní soud v Kolíně, sp. zn. [SZ1]
+Svědek [O4], nar. [N7], bytem [A6], tel. [T8], [E7], rodné číslo [RC3], OP č.: [DK3].
+Dále vypovídala paní [O11], nar. [N8], bytem [A7], telefon [T9], e-mail [E8].
+[O12] a [O5] předali soudu listiny. S [O6] se soud nespojil. Účet [U4].
+JUDr. [O9], soudkyně; Shodu s prvopisem potvrzuje [O10], vedoucí kanceláře.
+## D7 (PDF, 2 s.)
+[s. 1]
+Podání ze dne 10. 6. 2026
+Žalobkyně paní [O13], nar. [N9], bytem [A8] lesy, tel. [T10], e-mail [E9], rodné číslo [RC4].
+[s. 2]
+Doplnění podání ze dne 12. 6. 2026
+Svědkyně [O11] bydlí [A9]. Číslo účtu [U5], OP č.: [DK4].
+Volejte [CI1] kdykoli.
+Zavolejte na tel. [T11].
+## D8 (TIFF, 2 s.)
+[s. 1]
+Potvrzení o převzetí listin ze dne 15. 6. 2026
+Převzal pan [O1], bytem [A10], telefon [T1]. IČO: [IC1].
+[s. 2]
+Druhá strana: [O7], č. ú. [U2].
+## D9 (XLSX)
+Osoby
+|Jméno a příjmení|Rodné číslo|Datum narození|Adresa|Telefon a e-mail|Doklady|
+|[O2]|[RC1]|[N2]|[A11]|[T3]; [E4]|OP č.: [DK1], č. ú. [U6]|
+|[O5]|[RC5]|[N3]|[A12]|[T4]; [E10]|OP č.: [DK5], č. ú. [U7]|
+|[O6]|[RC2]|[N4]|[A13]|[T5]; [E5]|OP č.: [DK6], č. ú. [U8]|
+|[O8]|[RC6]|[N6]|[A14]|[T7]; [E6]|OP č.: [DK2], č. ú. [U3]|
+|[O1]|[RC7]|[N1]|[A15]|[T1]; [E1]|OP č.: [DK7], č. ú. [U1], IČO: [IC1]|
+|[O13]|[RC4]|[N9]|[A16]|[T10]; [E11]|OP č.: [DK4], č. ú. [U5]|
+|[O3]|[RC8]|[N10]|[A17]|[T2]; [E2]|OP č.: [DK8], č. ú. [U9]|
+|[O7]|[RC9]|[N5]|[A18]|[T6]; [E3]|OP č.: [DK9], č. ú. [U2], IČO: [IC2]|
+|[O11]|[RC10]|[N8]|[A19]|[T9]; [E8]|OP č.: [DK10], č. ú. [U10]|
+## D10 (EML)
+Od: [O3] <[E2]>
+Komu: [O11] <[E8]>
+Předmět: Re: Podklady k věci
+Datum: 16. 6. 2026 09:30
+Děkuji, [O11]. Podklady předám panu [O1].
+[citace: D12]
+## D11 (DOCX)
+Záhlaví: Okresní soud v Kolíně, sp. zn. [SZ1]
+Zápatí: strana 1
+Plná moc: [O1] zmocňuje [O3], nar. [N10], bytem U [A20].
+## D12 (EML)
+Od: [O11] <[E8]>
+Komu: [O3] <[E2]>
+Předmět: Podklady
+Datum: 16. 6. 2026 09:30
+Dobrý den,
+posílám podklady k věci 12 C 345/2026. Můj telefon je [T9].
+S pozdravem
+[O11]
+## D13 (PNG)
+[OBRÁZEK, text OCR:] [O11]
+
+tel. [T9]
+
+e-mail ilona.kucerovaWAexample.test
+## D14 (DOCX)
+Záhlaví: Okresní soud v Kolíně, sp. zn. [SZ1]
+Zápatí: strana 1
+Potvrzuji, že [O4] převzal listiny. [O4] má telefon [T8].
+## D15 (TXT)
+Poznámka soudu: [O4], [E7], účet [U4].
+## D16 (PDF, 1 s.)
+[s. 1]
+Okresní soud v Kolíně, sp. zn. [SZ1]
+Potvrzení o zaplacení Plátce [O7], IČO: [IC2], účet [U2], tel. [T6].
+## D17 (PDF, 1 s.)
+D17 = shodný s D16

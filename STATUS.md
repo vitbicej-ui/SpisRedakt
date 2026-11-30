@@ -30,7 +30,9 @@ Vývoj se rozdělil na dvě nezávislé větve a jejich sloučení se ukázalo j
 
 **Nová strategie:** pracovní větev `port-branch-features` vychází z `main`. Funkce staré větve se přenášejí po jedné, test-first, s prošlou sadou po každém kroku. Z `main` se nic nepřepisuje, jen se doplňuje.
 
-Pozor: sada testů na `main` se po vytvoření této větve ještě nespouštěla. Před prvním přenosem ji spusť a ověř, že prochází.
+Výchozí stav (2026-11-30, `a691312`): celá sada **259 testů OK, 2 přeskočené**, 196 s, včetně OCR. Dávka na syntetickém spisu vydala 2 z 2 a 0 úniků.
+
+**Reference detekce:** `python scripts/detection_snapshot.py VYSTUP.txt` zpracuje pevný syntetický spis (`tests/synthetic_spis.py`) a uloží anonymizovaný Markdown a počty úniků. Výsledek je deterministický (dvě běhy jsou shodné). Reference z `main` je `tests/snapshots/detection_main.txt`. Po každém přenosu vytvoř nový snímek a porovnej ho příkazem `diff`; změna znamená změnu detekce.
 
 ## Co přenést z větve `position-based-forms-and-release-gate`
 Zdroj: `git show position-based-forms-and-release-gate:cesta` nebo `git diff main position-based-forms-and-release-gate -- cesta`.
