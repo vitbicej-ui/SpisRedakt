@@ -2210,5 +2210,20 @@ class NumericRuleTests(unittest.TestCase):
                 self.assertEqual("[CI…] dlouhé číslo ze skenu, možný údaj" in output.text, ocr)
 
 
+class OfficeNodeTests(unittest.TestCase):
+    def test_nodes_are_redacted_one_by_one(self):
+        """Gluing runs of one block can hide a value that each run shows on its own."""
+        from lxml import etree
+        from anonymizer.office import redact_nodes
+        nodes = [etree.Element("t"), etree.Element("t")]
+        nodes[0].text, nodes[1].text = "+", "777 123 456"
+        rules = Rules()
+        self.assertEqual(rules.find("".join(node.text for node in nodes)), [])
+        redact_nodes(nodes, rules)
+        for node in nodes:
+            self.assertEqual(rules.find(node.text), [], node.text)
+        self.assertNotIn("777 123 456", nodes[1].text)
+
+
 if __name__ == "__main__":
     unittest.main()

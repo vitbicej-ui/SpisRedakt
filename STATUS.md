@@ -38,7 +38,7 @@ Výchozí stav (2026-11-30, `a691312`): celá sada **259 testů OK, 2 přeskoče
 Zdroj: `git show position-based-forms-and-release-gate:cesta` nebo `git diff main position-based-forms-and-release-gate -- cesta`.
 
 1. **Formuláře podle polohy** (`anonymizer/forms.py`, 265 řádků) a výstupní brána v `documents.py` (`recheck`, `check_document`, `REGISTER_DENSITY`, chyby `form_field_unredacted`, `residual_data`, `form_needs_ocr`). Nahradí nebo doplní `slovak_register` z `main`. Nová hlášení patří do `reasons.py`. Testy: `tests/test_scenarios.py`, `corpus.py`, `challenge.py`, `measure.py`, `mixed.py`.
-2. **`office.redact_nodes`**: začernění spojeného bloku a potom každého uzlu zvlášť (hodnota rozdělená do více úseků textu).
+2. ~~`office.redact_nodes`~~ **hotovo** (2026-11-30): po průchodu spojeným blokem se každý uzel zpracuje zvlášť. Test `OfficeNodeTests`. Celá sada OK (2 přeskočené), snímek detekce shodný s `tests/snapshots/detection_main.txt`.
 3. **`office.redact_frames`**: vložené TIFF, GIF a WEBP po snímcích (`MAX_FRAMES` 100, `MAX_PIXELS`). Závislost **Pillow 13.0.0** přidat do `requirements.txt` a `THIRD-PARTY.md`.
 4. **Samostatné TIFF, GIF a WEBP** v `formats.IMAGES` a `identify` podle obsahu. `main` už TIFF jako sken umí, takže jde jen o sjednocení.
 5. **Sledování složek** (`anonymizer/watch.py`, `tests/test_watch.py`) a jeho napojení v `gui.py`.

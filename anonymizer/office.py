@@ -436,6 +436,10 @@ def redact_nodes(nodes, rules):
     for _ in range(3):
         if not redact_nodes_once(nodes, rules):
             break
+    # Gluing runs can hide a value that one run shows by itself ("+" and "777 123 456").
+    if len(nodes) > 1:
+        for node in nodes:
+            redact_nodes([node], rules)
 
 
 def redact_nodes_once(nodes, rules):
