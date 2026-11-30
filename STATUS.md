@@ -10,7 +10,7 @@ Co nejde ověřit, se nevydá.
 ## Pravidla
 - Pouze syntetická data. Reálné dokumenty slouží jen k pochopení rozložení a jejich údaje se nikam nepřenášejí.
 - Postup je test-first (RED, pak GREEN).
-- Žádné vydání: žádný build, publikace, merge ani tag. Commit se dělá jen na pokyn uživatele.
+- Žádné vydání: žádná publikace, merge do main ani tag. Commit a push na `port-branch-features` po každém dokončeném kroku jsou povolené (zadání 2026-11-30).
 - Komunikace probíhá česky.
 - Commit identita: `vitbicej-ui <vitbicej-ui@users.noreply.github.com>`.
 - Malé session: čti jen úseky souborů (Grep, offset a limit), nikdy celé velké soubory ani přepisy.
@@ -18,6 +18,61 @@ Co nejde ověřit, se nevydá.
 ## Testy
 - Spouštěj přes `.venv`: `.venv/Scripts/python -m unittest tests.test_processing -q` (nebo jeden modul či třídu).
 - Celou sadu spouštěj jen na konci, s `SPISREDAKT_TEST_TESSDATA=tessdata` a `QT_QPA_PLATFORM=offscreen`.
+
+## Cíl 1.0.0 (zadání 2026-11-30)
+
+Hotová verze 1.0.0, která na češtině splní kritérium na **testovací** části korpusu `eval_cs`.
+Slovenština zůstává ve stávajícím stavu (slovak_register, slovenské části forms.py, +421, chyba „Meno:“
+v RULE_GAPS, doklad „preukaz“); slovenské testy, které procházejí, musí procházet dál.
+
+**Kritérium (prahy se po změření nemění):**
+- ≥ 90 % dokumentů vydáno bez jediného úniku identifikátoru fyzické osoby (zadržený = neúspěch),
+- recall JMENO a ADRESA ≥ 97 %; RC, NAROZENI, UCET, IBAN, TELEFON, EMAIL, DOKLAD ≥ 99 %,
+- zbytečně skrytý chráněný text ≤ 5 %,
+- celá sada testů projde a snímek detekce (`tests/snapshots/detection_main.txt`) se nezhorší.
+Když kategorie uvízne pod prahem: zastavit a napsat uživateli proč. Nerozšiřovat začernění naslepo.
+
+**Korpus `eval_cs`** (zmrazený, commit „Freeze Czech evaluation corpus“): generátor `eval_cs/generate.py` napsal
+subagent bez čtení pravidel; dev a test po 6 spisech × 16 dokumentech (DOCX 27, PDF 32, sken PDF 12,
+TIFF 11, XLSX 8, EML 6), test má jiný seed i formulace. Otisky `eval_cs/corpus.sha256`. Generátor ani
+test se už nemění; chybu v korpusu jen nahlásit uživateli.
+**Měření:** `SPISREDAKT_TEST_TESSDATA=tessdata .venv/Scripts/python scripts/evaluate_cs.py dev|test`
+(asi 2 min na část, spisy paralelně). Měří anonymizované kopie po dokumentech (ne Markdown). `--per-doc`
+jen pro dev. Ladicí výpisy hodnot jen na dev a jen ve scratchpadu, nikdy na testu.
+
+**Výchozí stav (2026-11-30, `04b212d` + korpus):**
+
+| | dev | test |
+|---|---|---|
+| vydáno | 92/96 (95,8 %) | 96/96 (100 %) |
+| **vydáno bez úniku** | **9/96 (9,4 %)** | **9/96 (9,4 %)** |
+| JMENO | 98,6 % | 98,3 % |
+| ADRESA | 45,4 % | 29,1 % |
+| RC | 100 % | 100 % |
+| NAROZENI | 87,6 % | 94,5 % |
+| TELEFON | 100 % | 92,0 % |
+| EMAIL | 100 % | 100 % |
+| UCET | 100 % | 100 % |
+| IBAN | 100 % | 100 % |
+| DOKLAD | 100 % | 100 % |
+| SPZ | 21,4 % | 91,3 % |
+| DIC / DS / VIN (FO) | 100 % | 100 % |
+| firmy: FIRMA / IČO / sídlo | 83,8 / 80,8 / 76,9 % | 82,7 / 90,0 / 47,1 % |
+| zbytečně skrytý chráněný text | 10,0 % | 6,6 % |
+
+Dev: 4 DOCX zadrženy (`office_name_attribute_sensitive`). Na dev převažují úniky adres (ulice s předložkou
+„K Lesu“, PSČ s obcí, část obce „Beroun-Město“, samotné město za „bydlí v“) a skrytí „Praha 5“
+v „Exekutorský úřad Praha 5“. Neověřitelné výskyty (OCR je ve vstupu nepřečte): dev 161, test 138.
+
+**Plán kroku 2 (každá položka zvlášť, test RED→GREEN, celá sada, snímek, evaluate dev, README, STATUS):**
+1. [ ] WEB s find(generic=False) ve všech volajících
+2. [ ] firma následovaná textem (COMPANY / organisation_findings)
+3. [ ] samotné město za „bydlí v“ / „bytem“
+4. [ ] učení příjmení, firem a značek napříč dávkou (jen rozdíl proti main)
+5. [ ] samostatné TIFF, GIF, WEBP na vstupu (formats.IMAGES, identify podle obsahu)
+6. [ ] z bodu 1 níže jen obecná kontrola výstupu (recheck, residual_data) a český výpis z rejstříku trestů
+7. [ ] iterace podle dev, od kategorie s nejnižším recallem
+Sledování složek odloženo do BACKLOG.md.
 
 ## Kde jsme (2026-11-30)
 
@@ -77,4 +132,4 @@ Původní seznam z větve: ZIP na vstupu i výstupu, HTML, RTF, ODF, EML/MSG, DO
 
 ## Poznámky
 - `TOKEN_OPTIMIZATION_REPORT.md` v kořeni je jen lokální poznámka k nastavení Clauda. Nepatří do repozitáře, necommituj ho.
-- Nic z tohoto kroku nebylo odesláno na GitHub.
+- Větev `port-branch-features` je na GitHubu (`origin`); push po každém dokončeném kroku je povolený, do `main` se nemerguje, netaguje ani nevydává.
