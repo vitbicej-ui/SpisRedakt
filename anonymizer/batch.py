@@ -136,7 +136,9 @@ def release_values(rules):
         if len(surface.split()) >= 2:
             values.append(Value("JMENO", surface))
     for kind in ("RC", "ADRESA", "TELEFON", "EMAIL", "UCET", "DOKLAD", "ICO"):
-        values.extend(Value(kind, surface) for surface in rules.surfaces.get(kind, ()))
+        # A town alone ("bydlí v Kolíně") has no house number for the detector; the rules recheck it.
+        values.extend(Value(kind, surface) for surface in rules.surfaces.get(kind, ())
+                      if kind != "ADRESA" or re.search(r"\d", surface))
     for surface in rules.surfaces.get("NAROZENI", ()):
         iso = czech.structured_identity("NAROZENI", surface)
         if re.fullmatch(r"\d{4}-\d{2}-\d{2}", iso):

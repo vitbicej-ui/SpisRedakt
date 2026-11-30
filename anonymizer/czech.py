@@ -389,6 +389,12 @@ NUMBER = r"\d{1,5}(?:/\d{1,4})?[a-z]?(?![\w/.]\d|\w)"
 POSTCODE = r"\d{3}[ \t]?\d{2}"
 ADDRESS_CUE = re.compile(r"\b(?:bytem|bydlí(?:cí)?|sídlem|trval(?:ý pobyt|e bytem)|(?:doručovací )?adresa)\b[ \t\n]*:?[ \t\n]*", re.I)
 ADDRESS = re.compile(rf"(?:{STREET}{SPACE}{NUMBER}(?:[ \t\n]*,[ \t\n]*(?:{POSTCODE}{SPACE})?{CITY})?|{CITY}[ \t\n]*,[ \t\n]*{STREET}{SPACE}{NUMBER}|{CITY}{SPACE}{NUMBER})(?=$|[\s,.;)])")
+# A town alone after a cue of living somewhere ("bydlí v Kolíně", "zdržuje se v Hradci Králové", "bytem Kolín,").
+TOWN = re.compile(
+    rf"(?<!\w)(?:(?:bydl(?:í|ím|el|ela|eli|ící)|(?:se[ \t]+)?zdržuj(?:e|í|i)(?:[ \t]+se)?|pobýv(?:á|ám)|bytem|"
+    rf"s[ \t]+bydlištěm|trvale[ \t]+(?:hlášen[aáý]?|bytem)|(?:je|jsem)[ \t]+trvale[ \t]+hlášen[aáý]?|"
+    rf"přestěhoval[ai]?[ \t]+se)[ \t]+(?:(?:nyní|nově|momentálně|trvale)[ \t]+)?(?:v|ve|do)[ \t]+({CITY}(?:[ \t]+\d{{1,2}})?)"
+    rf"|bytem[ \t]+({CITY})(?=[ \t]*[,;.)]|[ \t]*$))", re.M)
 FREE_ADDRESS = re.compile(rf"(?<!\w)(?:{CITY}[ \t\n]*,[ \t\n]*(?:{CAP}|[A-Z]\.){SPACE}(?:{CAP}{SPACE})?{NUMBER}|{CITY}{SPACE}{NUMBER}[ \t\n]*,[ \t\n]*(?:{POSTCODE}{SPACE})?{CITY})(?=$|[\s,.;)])")
 BIRTH = re.compile(r"\b(?:nar(?:ozen(?:ý|á|ého|é|ému|ou)?)?\.?|datum[ \t\n]+narození|dat\.[ \t\n]*nar\.)[ \t\n]*:?[ \t\n]*(?:dne[ \t\n]+)?(\d{1,2})\.[ \t\n]*(\d{1,2})\.[ \t\n]*(\d{4})(?!\d)", re.I)
 CASE = re.compile(r"(?:sp\.[ \t\n]*zn\.|č\.[ \t\n]*j\.|spisová značka|číslo jednací)[ \t\n]*:?[ \t\n]*((?:\d{1,4}[ \t\n]+)?[A-ZČŘŠŽ][A-Za-zČŘŠŽčřšž]{0,7}[ \t\n]*\d{1,6}/\d{2,4}(?:-\d+)?)")
@@ -587,6 +593,9 @@ def contextual_findings(text, known_surnames=(), families=(), contexts=True, giv
             yield *match.span(), "ADRESA", address_identity(match[0])
     for match in FREE_ADDRESS.finditer(text):
         yield *match.span(), "ADRESA", address_identity(match[0])
+    for match in TOWN.finditer(text):
+        group = 1 if match[1] else 2
+        yield *match.span(group), "ADRESA", address_identity(match[group])
     end = 0
     surnames = set()
     local = set()

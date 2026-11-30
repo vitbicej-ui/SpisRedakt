@@ -15,7 +15,7 @@
 11 RC
 12 RC
 13 UCET
-14 OSOBA
+14 ADRESA OSOBA
 15 OSOBA
 16 OSOBNI_UDAJ
 17 ORGANIZACE
@@ -182,6 +182,6 @@ Identifikační číslo osoby [IC3] uvedeno.
 Narozen [RC11] a RČ [RC11].
 Rodné číslo [RC12] v textu.
 Účtem č. [U12] vedeným.
-Žalovaný pan [O5] bydlí v Kolíně.
+Žalovaný pan [O5] bydlí v [A21].
 Zasedl [O15] a [O14].
 Žalobce [F1] podal žalobu.

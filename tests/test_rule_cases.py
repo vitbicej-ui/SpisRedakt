@@ -23,7 +23,7 @@ EXPECTED = [
     [("850314/1237", "RC"), ("8503141237", "RC")],
     [("850314/1234", "RC")],
     [("19-2000145399/0800", "UCET")],
-    [("Jan Novák", "OSOBA")],
+    [("Jan Novák", "OSOBA"), ("Kolíně", "ADRESA")],
     [("Petr Dvořák", "OSOBA"), ("Marie Králová", "OSOBA")],
     [("Ján Kováč, bytom Hlavná 12, Košice.", "OSOBNI_UDAJ")],
     [("ALFA Stavby s.r.o.", "ORGANIZACE")],
@@ -56,6 +56,18 @@ class RuleCaseTests(unittest.TestCase):
             found = [(sentence[item.start:item.end], item.kind) for item in Rules().find(sentence)]
             self.assertEqual(found, [(name, "ORGANIZACE")], sentence)
         self.assertEqual(Rules().find("Podle § 3 o.s.ř. a dále."), [])
+
+    def test_town_alone_after_living_cue(self):
+        cases = {"Žalovaný bydlí v Kolíně.": "Kolíně",
+                 "Povinný se zdržuje v Hradci Králové u matky.": "Hradci Králové",
+                 "Momentálně bydlím v Berouně, poštu si vyzvedávám jinde.": "Berouně",
+                 "Povinná je trvale hlášena ve Zlíně.": "Zlíně",
+                 "Žalovaná, bytem Kolín, se nedostavila.": "Kolín"}
+        for sentence, town in cases.items():
+            found = [(sentence[item.start:item.end], item.kind) for item in Rules().find(sentence)]
+            self.assertEqual(found, [(town, "ADRESA")], sentence)
+        for sentence in ("Povinný v nemovitosti nebydlí.", "Okresní soud v Kolíně rozhodl.", "Bydlí v nájmu."):
+            self.assertEqual(Rules().find(sentence), [], sentence)
 
     def test_web_address_is_skipped_in_technical_strings(self):
         rules = Rules()
