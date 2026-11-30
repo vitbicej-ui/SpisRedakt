@@ -13,7 +13,7 @@ def key(value):
 
 RULES = {
     "EMAIL": r"(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)+",
-    "IBAN": r"(?<!\w)CZ(?:[ \t]?\d){22}(?![ \t]?\d)",
+    "IBAN": r"(?<!\w)(?:CZ|SK)(?:[ \t]?\d){22}(?![ \t]?\d)",
     "RC": r"(?<!\d)\d{6}[ \t]*/[ \t]*\d{3,4}(?!\d)",
     # Birth number without a slash ("850314-1237", "850314 1237", "8503141237"). Only a valid number counts (see
     # ``valid_rc``); not a part of a longer number, an account ("…/0800", "19-2000123456"), a decimal or a group.
@@ -27,18 +27,31 @@ RULES = {
                 r"[67]\d{2}(?:[ \t]?\n?[ \t]?\d{3}){2}|[2-5]\d{2}(?:[ \t]\n?[ \t]?\d{3}){2}|"
                 r"[2-7]\d{2}(?:[-.]\d{3}){2}|[2-7]\d{2}[ \t]?[-.][ \t]?\d{3}[ \t]?[-.][ \t]?\d{3})(?!\d)"),
     # The label may end one line and the number start the next (text layers of PDF).
-    "UCET": r"(?:účet|účtu|bankovní\s+spojení|č\.\s*ú\.)\s*:?\s*((?:\d{1,6}-)?\d{2,10}/\d{4})(?!\d)",
-    "DIC": r"\bCZ\d{8,10}\b",
+    "UCET": (r"(?:účet|účtu|účtem|bankovní\s+spojení|č\.\s*ú\.)\s*(?:č\.\s*)?:?\s*"
+             r"((?:\d{1,6}-)?\d{2,10}/\d{4})(?!\d)"),
+    # An account number with a bank code and no label; not a part of a longer number, a group or a path.
+    "UCET2": r"(?<![\w/-])(?:\d{1,6}-)?\d{7,10}/\d{4}(?!\d)",
+    "SPZ": (r"(?:\bRZ|\bSPZ|\bEČV?|registrační[ \t]+značk\w+)\s*:?\s*"
+            r"(\d[A-Z0-9]{1,2}[ \t]?[A-Z0-9]{4}|[A-Z]{2}[ \t-]?\d{3}[ \t-]?[A-Z]{2})\b"),
+    "VIN": r"\b(?=[A-HJ-NPR-Z0-9]*\d)(?=[A-HJ-NPR-Z0-9]*[A-Z])[A-HJ-NPR-Z0-9]{17}\b",
+    "DIC": r"\b(?:CZ|SK)\d{8,10}\b",
+    # Passport and ID card also without a colon ("Preukaz č. AB123456"); the number must contain a digit.
+    "DOKLAD2": (r"(?:(?:OP|(?i:pas|pasu|doklad|dokladu|průkaz|průkazu|preukaz|preukazu))\s*(?:(?i:č)\.\s*)?:?\s*)"
+                r"((?=[A-Z0-9]*\d)[A-Z0-9]{6,12})\b"),
+    "DS": r"(?:ID[ \t]+DS|datov\w+[ \t]+schránk\w+)\s*:?\s*([a-z0-9]{7})\b",
     "DOKLAD": r"(?:(?:OP|pas|doklad)\s*(?:č\.\s*)?:\s*)([A-Z0-9]{6,12})\b",
-    "ICO": r"(?<!\w)IČO?\s*:?\s*((?:\d[ \t\u00a0]?){7}\d)(?![ \t\u00a0]?\d)",
+    "ICO": r"(?<!\w)(?:IČO?|identifikační[ \t]+číslo(?:[ \t]+osoby)?)\s*:?\s*((?:\d[ \t\u00a0]?){7}\d)(?![ \t\u00a0]?\d)",
 }
 COMPILED = {kind: re.compile(pattern, re.IGNORECASE) for kind, pattern in RULES.items()}
+# Plates, VINs and document numbers are capitals: "op" or "rz" in a sentence is a word.
+for _kind in ("DOKLAD2", "SPZ", "VIN"):
+    COMPILED[_kind] = re.compile(RULES[_kind])
 WHITESPACE = re.compile(r"\s")
 LETTER_INITIAL = re.compile(r"\w\.")
 INITIALS = re.compile(r"((?:\w\. ?)+) (\S+)")
 EMAIL_RUN = re.compile(r"[\w.+-]+\Z")
-STRIPPED = {"IBAN", "RC", "RC_BARE", "RC_CTX", "TELEFON", "UCET", "NAROZENI"}
-KIND_OF = {"RC_BARE": "RC", "RC_CTX": "RC"}
+STRIPPED = {"IBAN", "RC", "RC_BARE", "RC_CTX", "TELEFON", "UCET", "UCET2", "NAROZENI"}
+KIND_OF = {"RC_BARE": "RC", "RC_CTX": "RC", "UCET2": "UCET", "DOKLAD2": "DOKLAD"}
 NON_DIGIT = re.compile(r"\D")
 # OCR often reads "@" as "©" or "®" (and may add a stray letter after it); "(at)" is a common spelling.
 # "@" as OCR reads it: ©, ®, "(at)", "[at]", or "(A"/"(a"/"(@" with blanks or a line break around it
@@ -170,13 +183,20 @@ def rc_matches(text):
 
 
 RC_CTX_START = re.compile(cls("r"))
-CZ_START = re.compile(cls("c") + cls("z"))
+CZ_START = re.compile(cls("c") + cls("z") + "|" + cls("s") + cls("k"))
 PHONE_START = re.compile(r"\(?(?:\+|00)4|[2-7]\d")
 # úč, ban, č.
 ACCOUNT_START = re.compile(cls("účb") + "[" + cls("ča")[1:-1] + r".]")
-ICO_START = re.compile(cls("i") + cls("č"))
+# IČ, IČO, identifikační číslo
+ICO_START = re.compile(cls("i") + cls("čd"))
 # OP, pas, doklad
 DOKLAD_START = re.compile(cls("odp") + cls("pao"))
+# RZ, SPZ, EČ, registrační
+SPZ_START = re.compile(cls("rse") + cls("zpče"))
+# OP, pas, doklad, průkaz, preukaz
+DOKLAD2_START = re.compile(cls("odp") + cls("paor"))
+# ID DS, datová schránka
+DS_START = re.compile(cls("id") + cls("da"))
 SCANNERS = {
     "EMAIL": email_matches,
     "IBAN": lambda text: anchored(COMPILED["IBAN"], CZ_START, text),
@@ -188,6 +208,10 @@ SCANNERS = {
     "DOKLAD": lambda text: anchored(COMPILED["DOKLAD"], DOKLAD_START, text),
     "ICO": lambda text: anchored(COMPILED["ICO"], ICO_START, text),
     "RC_BARE": lambda text: COMPILED["RC_BARE"].finditer(text),
+    "SPZ": lambda text: anchored(COMPILED["SPZ"], SPZ_START, text),
+    "DOKLAD2": lambda text: anchored(COMPILED["DOKLAD2"], DOKLAD2_START, text),
+    "DS": lambda text: anchored(COMPILED["DS"], DS_START, text),
+    **{kind: (lambda text, kind=kind: COMPILED[kind].finditer(text)) for kind in ("UCET2", "VIN")},
 }
 
 

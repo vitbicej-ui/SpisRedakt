@@ -17,7 +17,17 @@ sys.path.insert(0, str(ROOT / "tests"))
 
 from anonymizer.batch import process_folders  # noqa: E402
 from anonymizer.leaks import report, scan_tree  # noqa: E402
+from anonymizer.rules import Rules  # noqa: E402
 import synthetic_spis  # noqa: E402
+
+
+def rule_kinds():
+    """Kinds that the rules find in each short sentence of synthetic_spis.RULE_CASES (a fresh Rules per sentence)."""
+    lines = []
+    for index, sentence in enumerate(synthetic_spis.RULE_CASES, 1):
+        found = sorted({item.kind for item in Rules().find(sentence)})
+        lines.append(f"{index:02d} {' '.join(found) or '-'}")
+    return "\n".join(lines)
 
 
 def main():
@@ -37,7 +47,7 @@ def main():
         markdown = "\n".join(path.read_text(encoding="utf-8") for path in sorted(text))
         Path(arguments.output).write_text(
             f"# vydáno {released} z {len(results)}\n# úniky\n{report(scan_tree(target, values, arguments.tessdata))}\n"
-            f"# markdown\n{markdown}\n", encoding="utf-8")
+            f"# pravidla na větách\n{rule_kinds()}\n# markdown\n{markdown}\n", encoding="utf-8")
 
 
 if __name__ == "__main__":

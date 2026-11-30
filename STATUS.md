@@ -61,7 +61,16 @@ Zdroj: `git show position-based-forms-and-release-gate:cesta` nebo `git diff mai
 
 Závěr: `main` nemá nic, co by stará větev neuměla, ale stará větev umí navíc výše uvedené. Přenášet se bude jen tento rozdíl. Nepokryto sondou: ošetření skloňovaných slovenských příjmení a slovník jmen (obojí je na `main` rozsáhlejší), a `DOKLAD` s „preukaz“ (nenalezeno ani jedním).
 
-Doporučené pořadí: 2, 3, 4, 5 (nízké riziko střetu), potom 6, nakonec 1.
+**Bod 6, první část hotova (2026-11-30):** přenesena nová pravidla SPZ, VIN, ID DS, účet bez štítku (`UCET2`), slovenské IBAN a DIČ, IČO za „identifikační číslo osoby“ a doklad bez dvojtečky (`DOKLAD2`). Kódy jsou v `rules.py`, legenda Markdownu v `markdown.py`, testy `tests/test_rule_cases.py` (17 vět z `synthetic_spis.RULE_CASES`) a rozšířený test rychlého skenování. Do syntetického spisu přibyl dokument D18, referenční snímek `tests/snapshots/detection_main.txt` je obnoven. Celá sada OK, úniky 0, zpracování pravidel je o asi třetinu pomalejší (1,06 s místo 0,78 s na MB textu).
+
+**Z bodu 6 zbývá a nebylo přeneseno:**
+- **`WEB`** (internetové adresy, zachytí i e-mail s OCR-poškozeným `@`). Na `main` zachytí i technické řetězce (názvy a atributy v Office, domény `example.test`) a výstupní brána pak soubor zadrží; stará větev to řešila `find(generic=False)` ve všech volajících. Potřebuje samostatný krok.
+- **Učení napříč texty** (`remember_literal`, naučená příjmení, firmy a značky). Hodí se k bodu 1, kde se `remember_literal` používá.
+- **Organizace následovaná textem** (`Žalobce ALFA Stavby s.r.o. podal žalobu`): `main` ji označí jako osobu, `s.r.o.` zůstane a kontrola výstupu pak celý Markdown zadrží (bezpečné, ale nevydá se). Pravidlo `COMPANY` v `czech.py` vyžaduje čárku nebo konec řádku za právní formou. Stará větev má `organisation_findings`.
+- **Chyba už na `main`:** štítek za slovenským polem `Meno:` se při kontrole výstupu znovu najde jako údaj (`Meno: [X3]`) a Markdown se zadrží. Obě věty jsou v `synthetic_spis.RULE_GAPS`, takže jsou ve spisu vynechány a testují se jen pravidly.
+- **Samostatné město za „bydlí v“** (`Žalovaný bydlí v Kolíně.`): `main` najde adresu jen s ulicí, stará větev i samotné město.
+
+Pořadí dál (podle zadání): zbytek bodu 6 má přednost před 4 a 5, potom 4, 5 a nakonec 1. Body 2 a 3 jsou hotové, první část bodu 6 také.
 
 ## Další kroky po přenosu
 Původní seznam z větve: ZIP na vstupu i výstupu, HTML, RTF, ODF, EML/MSG, DOC/XLS/PPT, MD/LOG/YAML/INI a čeština. Podle `main` je většina hotová. Před dalším vývojem porovnej `BACKLOG.md` s tím, co už `main` umí.

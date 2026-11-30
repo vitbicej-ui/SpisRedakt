@@ -21,10 +21,12 @@ WARNING = ("Automatická anonymizace nezaručuje odstranění všech osobních �
 
 SHORT = {"OSOBA": "O", "ADRESA": "A", "RC": "RC", "NAROZENI": "N", "TELEFON": "T", "EMAIL": "E", "UCET": "U",
          "IBAN": "IB", "DOKLAD": "DK", "ICO": "IC", "DIC": "DI", "SPIS": "SZ", "ORGANIZACE": "F",
-         "OSOBNI_UDAJ": "X", "VLASTNI": "V", "PRIJMENI": "O", "CISLO": "CI"}
+         "OSOBNI_UDAJ": "X", "VLASTNI": "V", "PRIJMENI": "O", "CISLO": "CI",
+         "SPZ": "SP", "VIN": "VN", "DS": "DS"}
 LEGEND = (("O", "osoba"), ("A", "adresa"), ("RC", "rodné číslo"), ("N", "datum narození"), ("T", "telefon"),
           ("E", "e-mail"), ("U", "účet"), ("IB", "IBAN"), ("DK", "doklad"), ("IC", "IČO"), ("DI", "DIČ"),
-          ("SZ", "spisová značka"), ("F", "organizace"), ("X", "jiný osobní údaj"), ("V", "vlastní údaj"),
+          ("SZ", "spisová značka"), ("SP", "registrační značka vozidla"),
+          ("VN", "VIN"), ("DS", "datová schránka"), ("F", "organizace"), ("X", "jiný osobní údaj"), ("V", "vlastní údaj"),
           ("CI", "dlouhé číslo ze skenu, možný údaj"))
 LONG_LABEL = re.compile(r"\[([A-Z_]+)-(\d+)\]")
 

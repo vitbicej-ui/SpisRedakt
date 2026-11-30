@@ -1,5 +1,6 @@
 import hashlib
 import io
+import itertools
 import os
 import re
 from pathlib import Path
@@ -1457,7 +1458,11 @@ class ProcessingTests(unittest.TestCase):
         for kind, scan in rules_module.SCANNERS.items():
             plain[kind] = (scan, rules_module.COMPILED[kind])
         found = dict.fromkeys(plain, 0)
-        for text in token_strings(4000):
+        # Kinds that the random fragments rarely build: one fixed sentence each, with its own boundaries.
+        fixed = ["Vozidlo, RZ 1AB 2345, a VIN WVWZZZ1JZXW000001.", "ID DS: abc1234.",
+                 "Na 123456789/0100, IBAN SK31 1200 0000 1987 4263 7541, DIČ SK2020123456.",
+                 "Identifikační číslo osoby 12345678, Preukaz č. AB123456."]
+        for text in itertools.chain(token_strings(4000), fixed):
             for kind, (scan, pattern) in plain.items():
                 expected = [match.regs for match in pattern.finditer(text)]
                 self.assertEqual([match.regs for match in scan(text)], expected, (kind, text))
