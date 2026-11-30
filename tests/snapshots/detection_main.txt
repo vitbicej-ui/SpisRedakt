@@ -18,12 +18,12 @@
 14 OSOBA
 15 OSOBA
 16 OSOBNI_UDAJ
-17 OSOBA
+17 ORGANIZACE
 # markdown
 # Anonymizovaný spis
 SpisRedakt 0.9.0. Automatická anonymizace nezaručuje odstranění všech osobních údajů; nepřímou identifikaci z kontextu musí posoudit člověk.
 ## Legenda
-[O…] osoba · [A…] adresa · [RC…] rodné číslo · [N…] datum narození · [T…] telefon · [E…] e-mail · [U…] účet · [IB…] IBAN · [DK…] doklad · [IC…] IČO · [DI…] DIČ · [SZ…] spisová značka · [SP…] registrační značka vozidla · [VN…] VIN · [DS…] datová schránka · [W…] internetová adresa · [CI…] dlouhé číslo ze skenu, možný údaj
+[O…] osoba · [A…] adresa · [RC…] rodné číslo · [N…] datum narození · [T…] telefon · [E…] e-mail · [U…] účet · [IB…] IBAN · [DK…] doklad · [IC…] IČO · [DI…] DIČ · [SZ…] spisová značka · [SP…] registrační značka vozidla · [VN…] VIN · [DS…] datová schránka · [W…] internetová adresa · [F…] organizace · [CI…] dlouhé číslo ze skenu, možný údaj
 ## Obsah
 D1 DOCX, ~221 tok.
 D2 DOC, ~77 tok.
@@ -42,8 +42,8 @@ D14 DOCX, ~40 tok.
 D15 TXT, ~13 tok.
 D16 PDF, 1 s., ~38 tok.
 D17 PDF, 1 s., ~6 tok.
-D18 DOCX, ~125 tok.
-Celkem ~2 303 tokenů (odhad: znaky / 3)
+D18 DOCX, ~134 tok.
+Celkem ~2 318 tokenů (odhad: znaky / 3)
 ## D1 (DOCX)
 Záhlaví: Okresní soud v Kolíně, sp. zn. [SZ1]
 Zápatí: strana 1
@@ -184,3 +184,4 @@ Rodné číslo [RC12] v textu.
 Účtem č. [U12] vedeným.
 Žalovaný pan [O5] bydlí v Kolíně.
 Zasedl [O15] a [O14].
+Žalobce [F1] podal žalobu.

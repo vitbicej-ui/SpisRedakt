@@ -64,7 +64,7 @@ RULE_CASES = [
 # Known gaps, see STATUS.md. These sentences are checked by the rules only, not in the case file, because the
 # release check would refuse the whole Markdown: a company whose legal form is followed by words is labelled as a
 # person and "s.r.o." is left; the label after the Slovak field "Meno:" is found again as a personal value.
-RULE_GAPS = {"Žalobce ALFA Stavby s.r.o. podal žalobu.", "Meno: Ján Kováč, bytom Hlavná 12, Košice."}
+RULE_GAPS = {"Meno: Ján Kováč, bytom Hlavná 12, Košice."}
 
 
 @dataclass(frozen=True)

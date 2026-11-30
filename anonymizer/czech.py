@@ -524,9 +524,43 @@ def company_matches(text):
                 position = word.start() + 1
 
 
+COMPANY_FORM = re.compile(r"(?:a\.[ \t]*s\.|s\.[ \t]*r\.[ \t]*o\.|spol\.[ \t]*s[ \t]*r\.[ \t]*o\.)(?!\w)", re.I)
+TOKEN_BEFORE = re.compile(r"([\w&+'’.-]+)[ \t]+\Z")
+COMPANY_ROLE = ("povinn", "oprávněn", "žalobc", "žalobk", "žalovan", "dlužn", "věřitel", "společnost", "firm",
+                "navrhovatel", "odpůrc", "zaměstnavatel", "dodavatel", "odběratel", "pronajímatel", "nájemc")
+
+
+def company_in_sentence(text):
+    """Company whose legal form is followed by more text ("Žalobce ALFA s.r.o. podal..."), which COMPANY
+    leaves alone: the name is the run of capitalized words (and "&", "+", "-", numbers) before the form."""
+    for hit in COMPANY_START.finditer(text):
+        form = COMPANY_FORM.match(text, hit.start())
+        if not form or not hit.start() or text[hit.start() - 1] not in " \t" or COMPANY_END.match(text, hit.start()):
+            continue
+        start, position = None, hit.start()
+        while True:
+            low = max(0, position - 60)
+            token = TOKEN_BEFORE.search(text[low:position])
+            if token is None:
+                break
+            word = token[1]
+            folded = word.casefold()
+            if word in {"&", "+", "-"} and start is not None:
+                position = low + token.start(1)
+            elif ((word[0].isupper() or word[0].isdigit()) and not folded.startswith(COMPANY_ROLE)
+                  and folded not in NOT_SURNAME and folded not in BEFORE_SURNAME_NOT):
+                start = position = low + token.start(1)
+            else:
+                break
+        if start is not None:
+            yield start, form.end(), text[start:form.end()]
+
+
 def contextual_findings(text, known_surnames=(), families=(), contexts=True, given=None):
     for match in company_matches(text):
         yield *match.span(1), "ORGANIZACE", match[1]
+    for start, end, name in company_in_sentence(text):
+        yield start, end, "ORGANIZACE", name
     for match in colon_lines(SLOVAK_FIELD, text):
         yield *match.span(1), "OSOBNI_UDAJ", match[1]
     for match in colon_lines(FORM_FIELD, text):

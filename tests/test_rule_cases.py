@@ -26,7 +26,7 @@ EXPECTED = [
     [("Jan Novák", "OSOBA")],
     [("Petr Dvořák", "OSOBA"), ("Marie Králová", "OSOBA")],
     [("Ján Kováč, bytom Hlavná 12, Košice.", "OSOBNI_UDAJ")],
-    [("ALFA Stavby", "OSOBA")],
+    [("ALFA Stavby s.r.o.", "ORGANIZACE")],
 ]
 
 
@@ -46,6 +46,16 @@ class RuleCaseTests(unittest.TestCase):
         legend = {short for short, _ in markdown.LEGEND}
         for kind in ("SPZ", "VIN", "DS", "WEB"):
             self.assertIn(markdown.SHORT[kind], legend)
+
+    def test_company_followed_by_text(self):
+        cases = {"Žalobce ALFA Stavby s.r.o. podal žalobu.": "ALFA Stavby s.r.o.",
+                 "Povinná společnost Beta Logistik a.s. nezaplatila.": "Beta Logistik a.s.",
+                 "Podle smlouvy Gama & Syn spol. s r. o. dodala zboží.": "Gama & Syn spol. s r. o.",
+                 "Oprávněná Delta 21 s.r.o. navrhla exekuci.": "Delta 21 s.r.o."}
+        for sentence, name in cases.items():
+            found = [(sentence[item.start:item.end], item.kind) for item in Rules().find(sentence)]
+            self.assertEqual(found, [(name, "ORGANIZACE")], sentence)
+        self.assertEqual(Rules().find("Podle § 3 o.s.ř. a dále."), [])
 
     def test_web_address_is_skipped_in_technical_strings(self):
         rules = Rules()

@@ -66,7 +66,7 @@ v „Exekutorský úřad Praha 5“. Neověřitelné výskyty (OCR je ve vstupu 
 
 **Plán kroku 2 (každá položka zvlášť, test RED→GREEN, celá sada, snímek, evaluate dev, README, STATUS):**
 1. [x] WEB s find(generic=False) ve všech volajících (2026-12-01): nový druh `WEB` (`[Wn]`), `Rules.find(..., generic=False)` přeskočí WEB v atributech Office a ODF, názvech XML a hlavičkách e-mailu. Ponechány weby veřejné správy (`PUBLIC_DOMAINS`), domény velkým písmenem (značka) a `.test` – tak to vyžadují existující testy `OcrAtSignTests` a `EmailLookalikeTests`. Celá sada OK, snímek: jen nález WEB v D18 a legenda (reference obnovena). Dev beze změny (korpus WEB neobsahuje).
-2. [ ] firma následovaná textem (COMPANY / organisation_findings)
+2. [x] firma následovaná textem (2026-12-01): `czech.company_in_sentence` (slova s velkým písmenem před právní formou, bez rolí). Věta je vyřazena z `RULE_GAPS`, snímek obnoven. Dev: PO:FIRMA 83,8 → 87,5 %, skrytý chráněný text 10,0 → 10,3 %.
 3. [ ] samotné město za „bydlí v“ / „bytem“
 4. [ ] učení příjmení, firem a značek napříč dávkou (jen rozdíl proti main)
 5. [ ] samostatné TIFF, GIF, WEBP na vstupu (formats.IMAGES, identify podle obsahu)
