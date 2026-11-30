@@ -51,7 +51,9 @@ class RuleCaseTests(unittest.TestCase):
         cases = {"Žalobce ALFA Stavby s.r.o. podal žalobu.": "ALFA Stavby s.r.o.",
                  "Povinná společnost Beta Logistik a.s. nezaplatila.": "Beta Logistik a.s.",
                  "Podle smlouvy Gama & Syn spol. s r. o. dodala zboží.": "Gama & Syn spol. s r. o.",
-                 "Oprávněná Delta 21 s.r.o. navrhla exekuci.": "Delta 21 s.r.o."}
+                 "Oprávněná Delta 21 s.r.o. navrhla exekuci.": "Delta 21 s.r.o.",
+                 "Plátce mzdy Beta Logistik, a.s., sdělil výši mzdy.": "Beta Logistik, a.s.",
+                 "Zaměstnavatel KOVÁŘ Servis, s.r.o. sdělil výši mzdy.": "KOVÁŘ Servis, s.r.o."}
         for sentence, name in cases.items():
             found = [(sentence[item.start:item.end], item.kind) for item in Rules().find(sentence)]
             self.assertEqual(found, [(name, "ORGANIZACE")], sentence)
@@ -68,6 +70,22 @@ class RuleCaseTests(unittest.TestCase):
             self.assertEqual(found, [(town, "ADRESA")], sentence)
         for sentence in ("Povinný v nemovitosti nebydlí.", "Okresní soud v Kolíně rozhodl.", "Bydlí v nájmu."):
             self.assertEqual(Rules().find(sentence), [], sentence)
+
+    def test_company_is_learned_across_texts(self):
+        rules = Rules()
+        sentences = ["Oprávněná ALFA Stavby s.r.o., IČO 12345678.", "Firma ALFA Stavby dodala zboží.",
+                     "Smlouva s ALFA Stavbou byla zrušena.", "Společnost ALFA potvrdila převzetí.",
+                     "proti povinné Beta Logistik a.s., se sídlem jinde", "Beta Logistik nezaplatila."]
+        expected = [[("ALFA Stavby s.r.o.", "ORGANIZACE"), ("12345678", "ICO")], [("ALFA Stavby", "ORGANIZACE")],
+                    [("ALFA Stavbou", "ORGANIZACE")], [("ALFA", "ORGANIZACE")],
+                    [("Beta Logistik a.s.", "ORGANIZACE")], [("Beta Logistik", "ORGANIZACE")]]
+        for sentence, wanted in zip(sentences, expected):
+            found = [(sentence[item.start:item.end], item.kind) for item in rules.find(sentence)]
+            self.assertEqual(found, wanted, sentence)
+        self.assertEqual(rules.find("alfa a beta logistik"), [])
+        rules = Rules()
+        first, second = rules.replace(sentences[0])[0], rules.replace(sentences[1])[0]
+        self.assertEqual(first.split(",")[0].split()[-1], second.split()[1])
 
     def test_web_address_is_skipped_in_technical_strings(self):
         rules = Rules()

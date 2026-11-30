@@ -3,7 +3,8 @@ import unicodedata
 from collections import Counter, defaultdict
 from dataclasses import dataclass
 from . import numbers
-from .czech import (CASE, GIVEN, GIVEN_FORMS, INITIAL_WORD, LABEL, anchored, cls, contextual_findings,
+from .czech import (CASE, COMPANY_FORM, GIVEN, GIVEN_FORMS, INITIAL_WORD, LABEL, anchored, cls, company_role,
+                    contextual_findings,
                     identity_family, structured_identity, surface_surname)
 
 
@@ -268,6 +269,10 @@ class Finding:
     identity: str
 
 
+# Czech letters without diacritics, one character for one, so spans on the folded text fit the original.
+FOLD = str.maketrans("áčďéěíňóřšťúůýžÁČĎÉĚÍŇÓŘŠŤÚŮÝŽ", "acdeeinorstuuyzACDEEINORSTUUYZ")
+
+
 class Rules:
     def __init__(self, alias_lines=()):
         self.aliases = {}
@@ -285,6 +290,8 @@ class Rules:
         self.bare = set()
         # kind -> original strings found. Memory only: never written, logged or put into a message.
         self.surfaces = defaultdict(set)
+        # learned company names: (pattern on folded text, identity, only in capitals)
+        self.brands = {}
         patterns = []
         for line in alias_lines:
             variants = [key(part) for part in line.split("|") if part.strip()]
@@ -343,6 +350,7 @@ class Rules:
         for start, end, shown in lookalike_emails(text):
             candidates.append((start, end, "EMAIL", key(shown)))
         candidates = [extend_email(text, item) if item[2] == "EMAIL" else item for item in candidates]
+        candidates += self.brand_candidates(text)
         candidates += self.numeric_candidates(text, candidates, ocr)
         candidates.sort(key=lambda item: (item[0], item[0] - item[1]))
         merged = []
@@ -382,10 +390,44 @@ class Rules:
         if surface in known:
             return
         known.add(surface)
+        if kind == "ORGANIZACE":
+            self.learn_company(surface)
         if kind == "OSOBA":
             surname = surface_surname(surface)
             if surname:
                 self.surfaces["PRIJMENI"].add(surname)
+
+    def learn_company(self, surface):
+        """Remember a company name without its legal form, so "ALFA Stavby" alone (in any case
+        ending) and an all-capitals brand "ALFA" are found in the rest of the batch."""
+        forms = list(COMPANY_FORM.finditer(surface))
+        core = (surface[:forms[-1].start()] if forms else surface).strip(" \t,„“\"")
+        words = re.findall(r"[^\W_]+", core.translate(FOLD).lower())
+        if not words or max(map(len, words)) < 3 or sum(map(len, words)) < 4:
+            return
+        if len(words) == 1 and company_role(words[0]):
+            return
+        identity = key(surface)
+        source = r"[\W_]{1,3}".join(
+            re.escape(re.sub(r"[aeiouy]+$", "", word) if len(word) > 4 else word) + r"[a-z]{0,3}" for word in words)
+        self.brands.setdefault(source, (re.compile(r"(?<![^\W_])" + source + r"(?![^\W_])"), identity, False))
+        brand = re.match(r"[\W_]*([^\W\d_]{3,}(?:-[^\W\d_]{2,})*)", core)
+        if brand and brand[1].isupper() and len(words) > 1:
+            source = re.escape(brand[1].translate(FOLD).lower())
+            self.brands.setdefault(source, (re.compile(r"(?<![^\W_])" + source + r"(?![^\W_])"), identity, True))
+
+    def brand_candidates(self, text):
+        folded = text.translate(FOLD).lower()
+        if not self.brands or len(folded) != len(text):
+            return []
+        found = []
+        for pattern, identity, capitals in self.brands.values():
+            for match in pattern.finditer(folded):
+                shown = text[match.start():match.end()]
+                if shown[0].isupper() or shown[0].isdigit():
+                    if not capitals or shown.isupper():
+                        found.append((match.start(), match.end(), "ORGANIZACE", identity))
+        return found
 
     def given_identities(self):
         """Form -> identity ("!canonical|…") of the given names of the persons known by a full name."""

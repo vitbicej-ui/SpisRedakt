@@ -1428,16 +1428,18 @@ class ProcessingTests(unittest.TestCase):
         text = synthetic_file()
         self.assertEqual(len(text), 81225)
         replaced, count = Rules().replace(text)
-        self.assertEqual(count, 2193)
+        # 2193 -> 2268 when companies were learned across texts ("Zkušební Leasing ve věci rozhodl"
+        # after "Zkušební Leasing s.r.o.") and leading words were trimmed ("uvedl, že ALFA s.r.o.").
+        self.assertEqual(count, 2268)
         self.assertEqual(hashlib.sha256(replaced.encode()).hexdigest(),
-                         "00a60cf0ead5d8303899091355997d9e3804a01bf701e1105692bf011b4d0c92")
+                         "be54e0246dcca6cb77f12d104abde02fa966a679f52f26ec65b9e3335b2c9bdb")
         # Paragraph by paragraph with one shared Rules, as the Office formats do. The hash changed
         # when bare surnames became replaceable (14 lines "... také Bílá J." now give the label
         # instead of "Bílá"); every other line, and the whole-text hash above, are unchanged.
         shared = Rules()
         pieces = [shared.replace(line)[0] for line in text.split("\n")]
         self.assertEqual(hashlib.sha256("\n".join(pieces).encode()).hexdigest(),
-                         "7b68591eb14723f353db5eb0ab9fcb6952108b8230d496a9c7a22d2add57e636")
+                         "3a8d940d5208586062662072e20fa4822286bafc360590b866de137ca6cd2924")
         for kind in ("OSOBA", "ADRESA", "ORGANIZACE", "TELEFON", "EMAIL", "ICO", "SPIS", "RC", "UCET", "IBAN",
                      "DIC", "DOKLAD", "NAROZENI", "OSOBNI_UDAJ"):
             self.assertRegex(replaced, rf"\[{kind}-\d+\]")

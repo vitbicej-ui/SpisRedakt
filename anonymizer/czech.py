@@ -509,9 +509,9 @@ def company_matches(text):
     windows = []
     for hit in COMPANY_START.finditer(text):
         if COMPANY_END.match(text, hit.start()):
-            # The name is at most 101 characters before the blanks that precede the form.
+            # The name is at most 101 characters before the blanks (and comma) that precede the form.
             first = hit.start()
-            while first and text[first - 1] in " \t":
+            while first and text[first - 1] in " \t,":
                 first -= 1
             windows.append((max(first - 101, 0), hit.start()))
     windows.sort()
@@ -531,9 +531,10 @@ def company_matches(text):
 
 
 COMPANY_FORM = re.compile(r"(?:a\.[ \t]*s\.|s\.[ \t]*r\.[ \t]*o\.|spol\.[ \t]*s[ \t]*r\.[ \t]*o\.)(?!\w)", re.I)
-TOKEN_BEFORE = re.compile(r"([\w&+'’.-]+)[ \t]+\Z")
+TOKEN_BEFORE = re.compile(r"([\w&+'’.-]+)[ \t]*\Z")
+FORM_GAP = re.compile(r",?[ \t]*\Z")
 COMPANY_ROLE = ("povinn", "oprávněn", "žalobc", "žalobk", "žalovan", "dlužn", "věřitel", "společnost", "firm",
-                "navrhovatel", "odpůrc", "zaměstnavatel", "dodavatel", "odběratel", "pronajímatel", "nájemc")
+                "navrhovatel", "odpůrc", "zaměstnavatel", "dodavatel", "odběratel", "pronajímatel", "nájemc", "plátc")
 
 
 def company_in_sentence(text):
@@ -543,7 +544,8 @@ def company_in_sentence(text):
         form = COMPANY_FORM.match(text, hit.start())
         if not form or not hit.start() or text[hit.start() - 1] not in " \t" or COMPANY_END.match(text, hit.start()):
             continue
-        start, position = None, hit.start()
+        start = None
+        position = hit.start() - len(FORM_GAP.search(text[max(0, hit.start() - 8):hit.start()])[0])
         while True:
             low = max(0, position - 60)
             token = TOKEN_BEFORE.search(text[low:position])
@@ -553,8 +555,7 @@ def company_in_sentence(text):
             folded = word.casefold()
             if word in {"&", "+", "-"} and start is not None:
                 position = low + token.start(1)
-            elif ((word[0].isupper() or word[0].isdigit()) and not folded.startswith(COMPANY_ROLE)
-                  and folded not in NOT_SURNAME and folded not in BEFORE_SURNAME_NOT):
+            elif (word[0].isupper() or word[0].isdigit()) and not company_role(word):
                 start = position = low + token.start(1)
             else:
                 break
@@ -562,9 +563,29 @@ def company_in_sentence(text):
             yield start, form.end(), text[start:form.end()]
 
 
+def company_role(word):
+    folded = word.casefold()
+    return folded.startswith(COMPANY_ROLE) or folded in NOT_SURNAME or folded in BEFORE_SURNAME_NOT
+
+
+def trim_company(text, start, end):
+    """Start of a company name without leading roles and lower-case words ("Oprávněná ALFA s.r.o.")."""
+    forms = list(COMPANY_FORM.finditer(text, start, end))
+    limit = forms[-1].start() if forms else end
+    name = None
+    for word in re.finditer(r"\S+", text[start:limit]):
+        value = word[0].strip(",„“\"")
+        if value.casefold().startswith(COMPANY_ROLE):
+            name = None                  # "Plátce mzdy Beta, a.s.": a role ends what came before
+        elif name is None and not (value[:1].islower() or company_role(value)):
+            name = start + word.start()  # lower-case words inside a name stay ("Hutní závody")
+    return start if name is None else name
+
+
 def contextual_findings(text, known_surnames=(), families=(), contexts=True, given=None):
     for match in company_matches(text):
-        yield *match.span(1), "ORGANIZACE", match[1]
+        start = trim_company(text, *match.span(1))
+        yield start, match.end(1), "ORGANIZACE", text[start:match.end(1)]
     for start, end, name in company_in_sentence(text):
         yield start, end, "ORGANIZACE", name
     for match in colon_lines(SLOVAK_FIELD, text):
@@ -680,7 +701,7 @@ def initial_findings(text, known):
 
 
 COMPANY = re.compile(
-    r"(?<!\w)([^\W\d_][\w&.'’ -]{0,100}?[ \t]+(?:a\.[ \t]*s\.|s\.[ \t]*r\.[ \t]*o\.|spol\.[ \t]*s[ \t]*r\.[ \t]*o\.))(?=[ \t]*[,;)]|[ \t]*$)",
+    r"(?<!\w)([^\W\d_][\w&.'’ -]{0,100}?,?[ \t]+(?:a\.[ \t]*s\.|s\.[ \t]*r\.[ \t]*o\.|spol\.[ \t]*s[ \t]*r\.[ \t]*o\.))(?=[ \t]*[,;)]|[ \t]*$)",
     re.I | re.M,
 )
 SLOVAK_FIELD = re.compile(
