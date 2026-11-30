@@ -44,6 +44,23 @@ Zdroj: `git show position-based-forms-and-release-gate:cesta` nebo `git diff mai
 5. **Sledování složek** (`anonymizer/watch.py`, `tests/test_watch.py`) a jeho napojení v `gui.py`.
 6. **Pravidla v `rules.py` a `czech.py`**: `find(generic=False)`, učení příjmení a organizací napříč dávkou (`remember_literal`, `learned`, `brands`), nové druhy SPZ, VIN, WEB, DS a UCET2, slovenské IBAN a DIČ, předvolba +421. Tady se obě detekce jmen nejvíc kříží. Nejdřív ověř, co z toho `main` už pokrývá (rodiny příjmení, slovník jmen), a přenes jen rozdíl.
 
+**Srovnání bodu 6 (2026-11-30, jen čtení, 17 syntetických vět, každá jednou):**
+
+| Případ | `main` | stará větev |
+|---|---|---|
+| SPZ, VIN, WEB, ID DS | nenalezeno | nalezeno |
+| Číslo účtu bez štítku (`123456789/0100`) | nenalezeno | nalezeno |
+| Slovenský IBAN `SK…` | jen jako účet, ne celý IBAN | nalezeno jako IBAN |
+| Slovenské DIČ `SK…` | nenalezeno | nalezeno |
+| IČO za „identifikační číslo osoby“ | nenalezeno | nalezeno |
+| Adresa za „bytem“ (`Kolín`) | nenalezeno | nalezeno |
+| Organizace (`ALFA Stavby s.r.o.`) | označena jako osoba | označena jako organizace |
+| Učení napříč texty (příjmení `Novákovi`, firma) | nic | nalezeno |
+| `find(generic=False)` | neexistuje | existuje |
+| RČ s lomítkem i bez, telefon `+421`, účet za štítkem, jméno po „pan“, jméno ze dvou slov, slovenské „Meno:“ | shodně | shodně |
+
+Závěr: `main` nemá nic, co by stará větev neuměla, ale stará větev umí navíc výše uvedené. Přenášet se bude jen tento rozdíl. Nepokryto sondou: ošetření skloňovaných slovenských příjmení a slovník jmen (obojí je na `main` rozsáhlejší), a `DOKLAD` s „preukaz“ (nenalezeno ani jedním).
+
 Doporučené pořadí: 2, 3, 4, 5 (nízké riziko střetu), potom 6, nakonec 1.
 
 ## Další kroky po přenosu
