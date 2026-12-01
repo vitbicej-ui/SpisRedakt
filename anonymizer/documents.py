@@ -215,6 +215,18 @@ def slovak_register(text):
                 or ("priezvisko" in folded and re.search(r"narodenia|ziadatel", folded)))
 
 
+def recheck(pixmap, rules, tessdata, redacted):
+    """Read the finished page image again by OCR, independently of what the first pass found: a value the
+    rules still find is blacked out (at most twice), and a value that stays holds the file."""
+    for round_ in range(3):
+        text, boxes, matrix = recognize_image(pixmap, tessdata)
+        if not rules.find(text, ocr=True):
+            return
+        if round_ < 2:
+            redacted.extend(redact_geometry(pixmap, rules, text, boxes, matrix, True))
+    raise ValueError("PDF nebylo vydáno: ve výstupním obrazu zůstal čitelný údaj.")
+
+
 def redact_pdf(source, destination, rules, tessdata=None, force_ocr=False):
     expected = []
     with pdf.open(source) as original, pdf.open() as output:
@@ -248,6 +260,8 @@ def redact_pdf(source, destination, rules, tessdata=None, force_ocr=False):
             redacted = [pixmap.irect] if blacked else []
             for content, geometry, transform, ocr in sources:
                 redacted.extend(redact_geometry(pixmap, rules, content, geometry, transform, ocr))
+            if tessdata is not None and (Path(tessdata) / "ces.traineddata").is_file() and not blacked:
+                recheck(pixmap, rules, tessdata, redacted)
             target = output.new_page(width=page.rect.width, height=page.rect.height)
             target.insert_image(target.rect, pixmap=pixmap, keep_proportion=False)
             expected.append(redacted)

@@ -70,7 +70,9 @@ v „Exekutorský úřad Praha 5“. Neověřitelné výskyty (OCR je ve vstupu 
 3. [x] samotné město za „bydlí v“ / „bytem“ (2026-12-01): `czech.TOWN`. Kontrola Markdownu (`batch.release_values`) nepředává detektoru úniků adresu bez čísla domu (detektor by vyhodil ValueError a Markdown zadržel). Dev: ADRESA 45,4 → 51,6 %, bez úniku 9,4 → 12,5 %.
 4. [x] učení napříč dávkou (2026-12-01): příjmení `main` už uměl; přeneseny firmy a značky (`Rules.learn_company`, `brand_candidates`, `FOLD`), ořez rolí a malých slov před názvem (`czech.trim_company`), čárka před právní formou v `COMPANY`. `remember_literal` nepřeneseno (slouží slovenským/formulářovým polím z bodu 1). Test stability: 2193 → 2268 náhrad (naučená firma 75×). Dev: FIRMA 87,5 → 100 %, JMENO 98,6 → 99,8 %, skrytý chráněný text 10,4 %.
 5. [x] samostatné TIFF, GIF, WEBP na vstupu (2026-12-01): GIF a WEBP jsou v `formats.SCANS`, `identify` je pozná podle signatury, `formats.open_scan` převede snímky přes Pillow na stránky (MuPDF WEBP neumí) a dál jdou cestou skenu TIFF (výstup PDF, Markdown přes `extract._tiff`). Test `tests/test_image_scans.py`. Snímek i dev beze změny.
-6. [ ] z bodu 1 níže jen obecná kontrola výstupu (recheck, residual_data) a český výpis z rejstříku trestů
+6. z bodu 1 níže:
+   - [x] obecná kontrola výstupu (2026-12-01): `documents.recheck` (OCR hotového obrazu, 2 kola dočernění, pak `pdf_residual_data`), test `tests/test_recheck.py`. Dev: JMENO 100 %, SPZ 42,9 %, bez úniku 13,5 %, skrytý chráněný text 11,4 %.
+   - [ ] český výpis z rejstříku trestů (formuláře podle polohy, `forms.py` jen pro češtinu)
 7. [ ] iterace podle dev, od kategorie s nejnižším recallem
 Sledování složek odloženo do BACKLOG.md.
 
