@@ -959,9 +959,9 @@ def _pdf(ctx, path):
     return _Result(pages, [], [])
 
 
-def _tiff(ctx, path):
+def _tiff(ctx, path, suffix=".tif"):
     pages = []
-    with pdf.open(path, filetype="tiff") as scan:
+    with formats.open_scan(path, suffix) as scan:
         if not scan.page_count or scan.page_count > 500:
             raise _Skip("scan_pages")
         for number, page in enumerate(scan, 1):
@@ -1166,7 +1166,7 @@ def _extract(ctx, path, suffix):
     if suffix == ".pdf":
         return _pdf(ctx, path)
     if suffix in formats.SCANS:
-        return _tiff(ctx, path)
+        return _tiff(ctx, path, suffix)
     if suffix in {".png", ".jpg", ".jpeg", ".bmp"}:
         return _image(ctx, path)
     if suffix == ".docx":

@@ -15,7 +15,7 @@ from .office import BLOCKS, redact_office, redact_image
 
 TEXT = {".txt", ".csv", ".tsv", ".json", ".xml"}
 IMAGES = {".png", ".jpg", ".jpeg", ".bmp"}
-SCANS = {".tif", ".tiff"}
+SCANS = {".tif", ".tiff", ".gif", ".webp"}
 ODF = {".odt", ".ods", ".odp"}
 MAIL = {".eml", ".msg"}
 LEGACY = {".doc": ".docx", ".xls": ".xlsx"}
@@ -23,7 +23,7 @@ SUPPORTED = TEXT | IMAGES | SCANS | ODF | MAIL | LEGACY.keys() | BLOCKS.keys() |
 LARGE_FORMATS = {".pdf", ".tif", ".tiff", ".docx", ".xlsx", ".pptx", ".odt", ".ods", ".odp", ".eml", ".msg",
                  ".doc", ".xls", ".rtf"}
 # Formats that cannot be written back safely are released in a related format.
-OUTPUT = {".tif": ".pdf", ".tiff": ".pdf", ".msg": ".eml", **LEGACY}
+OUTPUT = {".tif": ".pdf", ".tiff": ".pdf", ".gif": ".pdf", ".webp": ".pdf", ".msg": ".eml", **LEGACY}
 
 
 def output_suffix(suffix):
@@ -73,9 +73,11 @@ def identify(data, suffix):
     if data.startswith(b"{\\rtf"):
         return ".rtf"
     for signature, detected in ((b"\x89PNG\r\n\x1a\n", ".png"), (b"\xff\xd8\xff", ".jpg"), (b"BM", ".bmp"),
-                                (b"II*\x00", ".tif"), (b"MM\x00*", ".tif")):
+                                (b"II*\x00", ".tif"), (b"MM\x00*", ".tif"), (b"GIF87a", ".gif"), (b"GIF89a", ".gif")):
         if data.startswith(signature):
             return detected
+    if data.startswith(b"RIFF") and data[8:12] == b"WEBP":
+        return ".webp"
     if data.startswith((b"PK\x03\x04", b"PK\x05\x06")):
         with ZipFile(source or io.BytesIO(data)) as archive:
             names = set(archive.namelist())
@@ -280,9 +282,32 @@ def redact_archive(source, target, rules, tessdata=None, depth=0, budget=None):
     return skipped
 
 
-def redact_scan(source, destination, rules, tessdata):
-    """Redact a (multi-page) TIFF scan through the image-only PDF pipeline."""
-    with pdf.open(source, filetype="tiff") as scan:
+def open_scan(source, suffix):
+    """A TIFF, GIF or WEBP scan as a document with one page per frame (MuPDF reads no WEBP, so GIF and
+    WEBP frames go through Pillow; its default limit on pixels stops decompression bombs)."""
+    if suffix in {".tif", ".tiff"}:
+        return pdf.open(source, filetype="tiff")
+    from PIL import Image
+
+    document = pdf.open()
+    with Image.open(source) as image:
+        frames = getattr(image, "n_frames", 1)
+        if frames > 500:
+            document.close()
+            raise FormatError("scan_pages", "Sken TIFF je prázdný nebo má příliš mnoho stran.")
+        for index in range(frames):
+            image.seek(index)
+            dpi = image.info.get("dpi", (96, 96))[0] or 96
+            picture = io.BytesIO()
+            image.convert("RGB").save(picture, "PNG")
+            page = document.new_page(width=image.width * 72 / dpi, height=image.height * 72 / dpi)
+            page.insert_image(page.rect, stream=picture.getvalue())
+    return document
+
+
+def redact_scan(source, destination, rules, tessdata, suffix=".tif"):
+    """Redact a (multi-page) TIFF, GIF or WEBP scan through the image-only PDF pipeline."""
+    with open_scan(source, suffix) as scan:
         if not scan.page_count or scan.page_count > 500:
             raise FormatError("scan_pages", "Sken TIFF je prázdný nebo má příliš mnoho stran.")
         converted = scan.convert_to_pdf()
@@ -299,7 +324,7 @@ def redact_file(source, destination, suffix, rules, tessdata):
     if suffix == ".pdf":
         redact_pdf(source, destination, rules, tessdata)
     elif suffix in SCANS:
-        redact_scan(source, destination, rules, tessdata)
+        redact_scan(source, destination, rules, tessdata, suffix)
     elif suffix in ODF:
         from .odf import redact_odf
 
