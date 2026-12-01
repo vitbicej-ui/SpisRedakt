@@ -124,6 +124,22 @@ class RuleCaseTests(unittest.TestCase):
         for text in ("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "example.test"):
             self.assertEqual(rules.find(text, generic=False), [], text)
 
+    def test_font_names_do_not_hold_a_docx(self):
+        import tempfile
+        from docx import Document
+        from anonymizer.batch import process_folders
+        with tempfile.TemporaryDirectory() as folder:
+            source, target = Path(folder, "in"), Path(folder, "out")
+            source.mkdir()
+            target.mkdir()
+            document = Document()
+            document.styles["Normal"].font.name = "Times New Roman"
+            document.add_paragraph("Žalobce Roman Novák podal žalobu. Roman Novák souhlasí.")
+            document.save(source / "font.docx")
+            [(_, destination, reason)] = list(process_folders(source, target))
+            self.assertIsNotNone(destination, reason)
+            self.assertNotIn("Novák", " ".join(paragraph.text for paragraph in Document(destination).paragraphs))
+
     def test_docx_with_web_address_is_released(self):
         import tempfile
         from docx import Document

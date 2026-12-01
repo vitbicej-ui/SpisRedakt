@@ -70,7 +70,8 @@ def make_person(i):
                        f"{STREETS[i % len(STREETS)]} {1 + i % 97}", TOWNS[i % len(TOWNS)],
                        f"7{i % 10}{(i // 10) % 10} {100 + i % 900} {100 + (i * 3) % 900}",
                        f"{ascii_fold(first)}.{ascii_fold(last)}{i}@example.test",
-                       f"{100000 + i * 37 % 899999}/0100", f"{100000000 + i * 7919 % 899999999}", female=female)
+                       # Not round numbers: "100000000" would also match technical numbers in Office XML.
+                       f"{123457 + i * 37 % 876542}/0100", f"{123456789 + i * 7919 % 876543210}", female=female)
 
 
 def page_lines(number):

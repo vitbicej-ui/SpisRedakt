@@ -31,6 +31,8 @@ CLEARED_ATTRIBUTES = {"author", "initials", "userName", "lastModifiedBy", "descr
 TECHNICAL_ATTRIBUTES = {"id", "spid", "paraId", "textId", "idx", "creationId", "rsid", "rsidR", "rsidRPr", "rsidRDefault",
                         "rsidP", "rsidTr", "rsidSect", "rsidDel", "rsidRoot"}
 TECHNICAL_ELEMENTS = {"creationId", "rsid", "rsidRoot"}
+# Font names ("Times New Roman") are no text of the author, but a learned given name may match them.
+FONT_ELEMENTS = {"rFonts", "font", "altName", "latin", "ea", "cs", "sym", "buFont", "panose1"}
 MEDIA = re.compile(r"^(?:word|xl|ppt)/media/[^/]+\.(png|jpe?g|bmp|tiff?|gif|webp)$", re.I)
 FRAMED = {"tif": "TIFF", "tiff": "TIFF", "gif": "GIF", "webp": "WEBP"}
 MAX_FRAMES = 100
@@ -658,7 +660,7 @@ def redact_part(name, root, suffix, rules, columns, dropped, hidden=frozenset())
         local = etree.QName(node).localname
         for attr, value in node.attrib.items():
             name = etree.QName(attr).localname
-            if name in TECHNICAL_ATTRIBUTES or (name == "val" and local in TECHNICAL_ELEMENTS):
+            if name in TECHNICAL_ATTRIBUTES or local in FONT_ELEMENTS or (name == "val" and local in TECHNICAL_ELEMENTS):
                 continue
             if rules.find(value, generic=False):
                 raise ValueError("Citlivý údaj v názvu nebo popisku vyžaduje ruční úpravu.")
