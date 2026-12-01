@@ -3,7 +3,8 @@ import unicodedata
 from collections import Counter, defaultdict
 from dataclasses import dataclass
 from . import numbers
-from .czech import (CASE, GIVEN, GIVEN_FORMS, INITIAL_WORD, LABEL, anchored, cls, contextual_findings,
+from .czech import (CASE, COMPANY_FORM, GIVEN, GIVEN_FORMS, INITIAL_WORD, LABEL, anchored, cls, company_role,
+                    contextual_findings,
                     identity_family, structured_identity, surface_surname)
 
 
@@ -13,7 +14,7 @@ def key(value):
 
 RULES = {
     "EMAIL": r"(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)+",
-    "IBAN": r"(?<!\w)CZ(?:[ \t]?\d){22}(?![ \t]?\d)",
+    "IBAN": r"(?<!\w)(?:CZ|SK)(?:[ \t]?\d){22}(?![ \t]?\d)",
     "RC": r"(?<!\d)\d{6}[ \t]*/[ \t]*\d{3,4}(?!\d)",
     # Birth number without a slash ("850314-1237", "850314 1237", "8503141237"). Only a valid number counts (see
     # ``valid_rc``); not a part of a longer number, an account ("…/0800", "19-2000123456"), a decimal or a group.
@@ -27,18 +28,37 @@ RULES = {
                 r"[67]\d{2}(?:[ \t]?\n?[ \t]?\d{3}){2}|[2-5]\d{2}(?:[ \t]\n?[ \t]?\d{3}){2}|"
                 r"[2-7]\d{2}(?:[-.]\d{3}){2}|[2-7]\d{2}[ \t]?[-.][ \t]?\d{3}[ \t]?[-.][ \t]?\d{3})(?!\d)"),
     # The label may end one line and the number start the next (text layers of PDF).
-    "UCET": r"(?:účet|účtu|bankovní\s+spojení|č\.\s*ú\.)\s*:?\s*((?:\d{1,6}-)?\d{2,10}/\d{4})(?!\d)",
-    "DIC": r"\bCZ\d{8,10}\b",
+    "UCET": (r"(?:účet|účtu|účtem|bankovní\s+spojení|č\.\s*ú\.)\s*(?:č\.\s*)?:?\s*"
+             r"((?:\d{1,6}-)?\d{2,10}/\d{4})(?!\d)"),
+    # An account number with a bank code and no label; not a part of a longer number, a group or a path.
+    "UCET2": r"(?<![\w/-])(?:\d{1,6}-)?\d{7,10}/\d{4}(?!\d)",
+    "SPZ": (r"(?:\bRZ|\bSPZ|\bEČV?|registrační[ \t]+značk\w+)\s*:?\s*"
+            r"(\d[A-Z0-9]{1,2}[ \t]?[A-Z0-9]{4}|[A-Z]{2}[ \t-]?\d{3}[ \t-]?[A-Z]{2})\b"),
+    "VIN": r"\b(?=[A-HJ-NPR-Z0-9]*\d)(?=[A-HJ-NPR-Z0-9]*[A-Z])[A-HJ-NPR-Z0-9]{17}\b",
+    # A bare Czech plate ("4L3 3702", "8P13531"): digit, letter, letter or digit, four digits; capitals only.
+    "SPZ2": r"(?<![\w/-])\d[A-Z][A-Z0-9][ \t]?\d{4}(?![\w/])",
+    "DIC": r"\b(?:CZ|SK)\d{8,10}\b",
+    # Passport and ID card also without a colon ("Preukaz č. AB123456"); the number must contain a digit.
+    "DOKLAD2": (r"(?:(?:OP|(?i:pas|pasu|doklad|dokladu|průkaz|průkazu|preukaz|preukazu))\s*(?:(?i:č)\.\s*)?:?\s*)"
+                r"((?=[A-Z0-9]*\d)[A-Z0-9]{6,12})\b"),
+    # Web address with an optional scheme and path; e-mail domains are left to EMAIL ("@" before them).
+    # The reserved .test domain is never a real site (see web_matches for further exceptions).
+    "WEB": (r"(?<![\w@.-])(?:https?://)?(?:[\w-]{2,}\.)+(?:cz|sk|com|net|org|eu|info)(?![\w-])"
+            r"(?:/[\w\-./?=&%#~]*[\w/])?"),
+    "DS": r"(?:ID[ \t]+DS|datov\w+[ \t]+schránk\w+)\s*:?\s*([a-z0-9]{7})\b",
     "DOKLAD": r"(?:(?:OP|pas|doklad)\s*(?:č\.\s*)?:\s*)([A-Z0-9]{6,12})\b",
-    "ICO": r"(?<!\w)IČO?\s*:?\s*((?:\d[ \t\u00a0]?){7}\d)(?![ \t\u00a0]?\d)",
+    "ICO": r"(?<!\w)(?:IČO?|identifikační[ \t]+číslo(?:[ \t]+osoby)?)\s*:?\s*((?:\d[ \t\u00a0]?){7}\d)(?![ \t\u00a0]?\d)",
 }
 COMPILED = {kind: re.compile(pattern, re.IGNORECASE) for kind, pattern in RULES.items()}
+# Plates, VINs and document numbers are capitals: "op" or "rz" in a sentence is a word.
+for _kind in ("DOKLAD2", "SPZ", "SPZ2", "VIN"):
+    COMPILED[_kind] = re.compile(RULES[_kind])
 WHITESPACE = re.compile(r"\s")
 LETTER_INITIAL = re.compile(r"\w\.")
 INITIALS = re.compile(r"((?:\w\. ?)+) (\S+)")
 EMAIL_RUN = re.compile(r"[\w.+-]+\Z")
-STRIPPED = {"IBAN", "RC", "RC_BARE", "RC_CTX", "TELEFON", "UCET", "NAROZENI"}
-KIND_OF = {"RC_BARE": "RC", "RC_CTX": "RC"}
+STRIPPED = {"IBAN", "RC", "RC_BARE", "RC_CTX", "TELEFON", "UCET", "UCET2", "NAROZENI"}
+KIND_OF = {"RC_BARE": "RC", "RC_CTX": "RC", "UCET2": "UCET", "DOKLAD2": "DOKLAD", "SPZ2": "SPZ"}
 NON_DIGIT = re.compile(r"\D")
 # OCR often reads "@" as "©" or "®" (and may add a stray letter after it); "(at)" is a common spelling.
 # "@" as OCR reads it: ©, ®, "(at)", "[at]", or "(A"/"(a"/"(@" with blanks or a line break around it
@@ -169,14 +189,37 @@ def rc_matches(text):
         slash = find("/", slash + 1)
 
 
+# Sites of courts and public bodies identify no person; a capitalized "Firma.cz" is a brand name.
+PUBLIC_DOMAINS = ("justice.cz", "gov.cz", "cuzk.cz", "cssz.cz", "mvcr.cz", "nsoud.cz", "nssoud.cz", "usoud.cz",
+                  "ekcr.cz", "cnb.cz", "mfcr.cz", "czso.cz", "financnisprava.cz", "mpsv.cz", "uradprace.cz")
+
+
+def web_matches(text):
+    for match in COMPILED["WEB"].finditer(text):
+        value = match[0].casefold()
+        host = value.split("://")[-1].split("/")[0]
+        if not value.startswith(("http", "www.")) and match[0][0].isupper():
+            continue
+        if any(host == domain or host.endswith("." + domain) for domain in PUBLIC_DOMAINS):
+            continue
+        yield match
+
+
 RC_CTX_START = re.compile(cls("r"))
-CZ_START = re.compile(cls("c") + cls("z"))
+CZ_START = re.compile(cls("c") + cls("z") + "|" + cls("s") + cls("k"))
 PHONE_START = re.compile(r"\(?(?:\+|00)4|[2-7]\d")
 # úč, ban, č.
 ACCOUNT_START = re.compile(cls("účb") + "[" + cls("ča")[1:-1] + r".]")
-ICO_START = re.compile(cls("i") + cls("č"))
+# IČ, IČO, identifikační číslo
+ICO_START = re.compile(cls("i") + cls("čd"))
 # OP, pas, doklad
 DOKLAD_START = re.compile(cls("odp") + cls("pao"))
+# RZ, SPZ, EČ, registrační
+SPZ_START = re.compile(cls("rse") + cls("zpče"))
+# OP, pas, doklad, průkaz, preukaz
+DOKLAD2_START = re.compile(cls("odp") + cls("paor"))
+# ID DS, datová schránka
+DS_START = re.compile(cls("id") + cls("da"))
 SCANNERS = {
     "EMAIL": email_matches,
     "IBAN": lambda text: anchored(COMPILED["IBAN"], CZ_START, text),
@@ -188,6 +231,11 @@ SCANNERS = {
     "DOKLAD": lambda text: anchored(COMPILED["DOKLAD"], DOKLAD_START, text),
     "ICO": lambda text: anchored(COMPILED["ICO"], ICO_START, text),
     "RC_BARE": lambda text: COMPILED["RC_BARE"].finditer(text),
+    "SPZ": lambda text: anchored(COMPILED["SPZ"], SPZ_START, text),
+    "DOKLAD2": lambda text: anchored(COMPILED["DOKLAD2"], DOKLAD2_START, text),
+    "DS": lambda text: anchored(COMPILED["DS"], DS_START, text),
+    "WEB": lambda text: web_matches(text) if "." in text else (),
+    **{kind: (lambda text, kind=kind: COMPILED[kind].finditer(text)) for kind in ("UCET2", "SPZ2", "VIN")},
 }
 
 
@@ -223,6 +271,10 @@ class Finding:
     identity: str
 
 
+# Czech letters without diacritics, one character for one, so spans on the folded text fit the original.
+FOLD = str.maketrans("áčďéěíňóřšťúůýžÁČĎÉĚÍŇÓŘŠŤÚŮÝŽ", "acdeeinorstuuyzACDEEINORSTUUYZ")
+
+
 class Rules:
     def __init__(self, alias_lines=()):
         self.aliases = {}
@@ -240,6 +292,8 @@ class Rules:
         self.bare = set()
         # kind -> original strings found. Memory only: never written, logged or put into a message.
         self.surfaces = defaultdict(set)
+        # learned company names: (pattern on folded text, identity, only in capitals)
+        self.brands = {}
         patterns = []
         for line in alias_lines:
             variants = [key(part) for part in line.split("|") if part.strip()]
@@ -252,23 +306,25 @@ class Rules:
             patterns.append("(" + r"[ \t\n]+".join(re.escape(word) for word in variant.split()) + ")")
         self.custom = re.compile(r"(?<!\w)(?:" + "|".join(patterns) + r")(?!\w)", re.I) if patterns else None
 
-    def find(self, text, contexts=True, ocr=False):
+    def find(self, text, contexts=True, ocr=False, generic=True):
         """Findings in ``text``; unusual spaces and invisible characters do not hide a value.
 
         The rules run on a normalized copy (no-break and other spaces become a space, soft
         hyphens and zero-width characters are dropped) and the spans are mapped back, so
         "Jan\xa0Novák" or "850314\xad2010" are found and replaced in the original text.
+        ``generic=False`` skips web addresses, for technical strings (XML names and attributes, mail
+        headers) that are full of vendor domains.
         """
         normalized, origin = normalize_for_rules(text)
         if origin is None:
-            return self._find(text, contexts, ocr)
+            return self._find(text, contexts, ocr, generic)
         mapped = []
-        for item in self._find(normalized, contexts, ocr):
+        for item in self._find(normalized, contexts, ocr, generic):
             start, end = origin[item.start], origin[item.end - 1] + 1
             mapped.append(Finding(start, end, item.kind, item.identity))
         return mapped
 
-    def _find(self, text, contexts=True, ocr=False):
+    def _find(self, text, contexts=True, ocr=False, generic=True):
         candidates = [(start, end, kind, key(identity))
                       for start, end, kind, identity in contextual_findings(
                           text, self.surnames, self.families, contexts, self.given_identities())]
@@ -277,6 +333,8 @@ class Rules:
                 variant = self.variants[match.lastindex - 1]
                 candidates.append((*match.span(), "VLASTNI", self.aliases[variant]))
         for kind, scan in SCANNERS.items():
+            if kind == "WEB" and not generic:
+                continue
             for match in scan(text):
                 group = 1 if match.lastindex else 0
                 identity = key(match[group])
@@ -294,6 +352,7 @@ class Rules:
         for start, end, shown in lookalike_emails(text):
             candidates.append((start, end, "EMAIL", key(shown)))
         candidates = [extend_email(text, item) if item[2] == "EMAIL" else item for item in candidates]
+        candidates += self.brand_candidates(text)
         candidates += self.numeric_candidates(text, candidates, ocr)
         candidates.sort(key=lambda item: (item[0], item[0] - item[1]))
         merged = []
@@ -333,10 +392,71 @@ class Rules:
         if surface in known:
             return
         known.add(surface)
+        if kind == "ORGANIZACE":
+            self.learn_company(surface)
+        if kind == "ADRESA":
+            self.learn_address(surface)
         if kind == "OSOBA":
             surname = surface_surname(surface)
             if surname:
                 self.surfaces["PRIJMENI"].add(surname)
+
+    def learn_company(self, surface):
+        """Remember a company name without its legal form, so "ALFA Stavby" alone (in any case
+        ending) and an all-capitals brand "ALFA" are found in the rest of the batch."""
+        forms = list(COMPANY_FORM.finditer(surface))
+        core = (surface[:forms[-1].start()] if forms else surface).strip(" \t,„“\"")
+        words = re.findall(r"[^\W_]+", core.translate(FOLD).lower())
+        if not words or max(map(len, words)) < 3 or sum(map(len, words)) < 4:
+            return
+        if len(words) == 1 and company_role(words[0]):
+            return
+        identity = key(surface)
+        source = r"[\W_]{1,3}".join(
+            re.escape(re.sub(r"[aeiouy]+$", "", word) if len(word) > 4 else word) + r"[a-z]{0,3}" for word in words)
+        head = re.sub(r"[aeiouy]+$", "", words[0]) if len(words[0]) > 4 else words[0]
+        self.add_brand(source, identity, False, "ORGANIZACE", head)
+        brand = re.match(r"[\W_]*([^\W\d_]{3,}(?:-[^\W\d_]{2,})*)", core)
+        if brand and brand[1].isupper() and len(words) > 1:
+            source = re.escape(brand[1].translate(FOLD).lower())
+            self.add_brand(source, identity, True, "ORGANIZACE", brand[1].translate(FOLD).lower())
+
+    def learn_address(self, surface):
+        """Remember the parts of an address before its PSČ ("K Lesu 730/3a", "Beroun-Město"), which stand
+        alone when an address block is split into paragraphs. The town after the PSČ is not learned: it
+        also names courts and offices."""
+        parts = [part for part in re.split(r"[ \t]*[,\n][ \t\n]*", surface.strip()) if part]
+        postcode = next((index for index, part in enumerate(parts) if re.match(r"\d{3}[ \t.]?\d{2}\b", part)), None)
+        for index, part in enumerate(parts):
+            if postcode is not None and index > postcode or re.match(r"\d", part) or not part[0].isupper():
+                continue
+            if postcode is None and (not re.search(r"\d", part) or re.fullmatch(r"\w+ \d{1,2}", part)):
+                continue                   # without a PSČ only a street with a number is certain, not "Praha 5"
+            words = re.findall(r"[^\W_]+", part.translate(FOLD).lower())
+            if len(words) < 2 and not re.search(r"\d", part) and "-" not in part:
+                continue                   # a lone town name ("Kolín") is too common
+            source = r"[\W_]{1,3}".join(map(re.escape, words))
+            self.add_brand(source, key(surface), False, "ADRESA", words[0])
+
+    def add_brand(self, source, identity, capitals, kind, head):
+        """Learn a name; ``head`` (its first word, folded) must appear in a text before the pattern runs."""
+        self.brands.setdefault(source, (re.compile(r"(?<![^\W_])" + source + r"(?![^\W_])"), identity, capitals,
+                                        kind, head))
+
+    def brand_candidates(self, text):
+        folded = text.translate(FOLD).lower()
+        if not self.brands or len(folded) != len(text):
+            return []
+        found = []
+        for pattern, identity, capitals, kind, head in self.brands.values():
+            if head not in folded:
+                continue  # a cheap test first: a long list of learned names must not cost a regex per name
+            for match in pattern.finditer(folded):
+                shown = text[match.start():match.end()]
+                if shown[0].isupper() or shown[0].isdigit():
+                    if not capitals or shown.isupper():
+                        found.append((match.start(), match.end(), kind, identity))
+        return found
 
     def given_identities(self):
         """Form -> identity ("!canonical|…") of the given names of the persons known by a full name."""

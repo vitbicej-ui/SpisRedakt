@@ -1,9 +1,11 @@
 """Redact supported Office XML parts while retaining their formatting."""
 import re
 from datetime import date, timedelta
+from io import BytesIO
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 from lxml import etree
+from PIL import Image, ImageSequence
 import pymupdf as pdf
 
 from .czech import plan_table
@@ -19,8 +21,6 @@ BLOCKS = {
     ".pptx": (DRAW, "p"),
 }
 UNSUPPORTED = re.compile(r"(?:^|/)(?:activeX|externalLinks|pivotCache|queryTables|threadedComments)(?:/|$)|vbaProject", re.I)
-# Raster formats that OCR can read after conversion to PNG.
-CONVERTED_MEDIA = re.compile(r"^(?:word|xl|ppt)/media/[^/]+\.(gif|tiff?)$", re.I)
 EMBEDDED = re.compile(r"^(?:word|xl|ppt)/embeddings/[^/]+\.(docx|xlsx|pptx)$", re.I)
 # External relationships that only point to the author's computer and can be dropped.
 DROPPED_EXTERNAL = ("/attachedTemplate", "/mailMergeSource", "/mailMergeHeaderSource", "/recipientData")
@@ -31,7 +31,11 @@ CLEARED_ATTRIBUTES = {"author", "initials", "userName", "lastModifiedBy", "descr
 TECHNICAL_ATTRIBUTES = {"id", "spid", "paraId", "textId", "idx", "creationId", "rsid", "rsidR", "rsidRPr", "rsidRDefault",
                         "rsidP", "rsidTr", "rsidSect", "rsidDel", "rsidRoot"}
 TECHNICAL_ELEMENTS = {"creationId", "rsid", "rsidRoot"}
-MEDIA = re.compile(r"^(?:word|xl|ppt)/media/[^/]+\.(png|jpe?g|bmp)$", re.I)
+# Font names ("Times New Roman") are no text of the author, but a learned given name may match them.
+FONT_ELEMENTS = {"rFonts", "font", "altName", "latin", "ea", "cs", "sym", "buFont", "panose1"}
+MEDIA = re.compile(r"^(?:word|xl|ppt)/media/[^/]+\.(png|jpe?g|bmp|tiff?|gif|webp)$", re.I)
+FRAMED = {"tif": "TIFF", "tiff": "TIFF", "gif": "GIF", "webp": "WEBP"}
+MAX_FRAMES = 100
 DISABLED_LINK = "https://example.invalid/"
 
 
@@ -326,17 +330,6 @@ def black_png():
     return pixmap.tobytes("png")
 
 
-def to_png(data):
-    """Render the first frame of a GIF or TIFF image as PNG for OCR."""
-    with pdf.open(stream=data) as image:
-        if image.page_count < 1:
-            raise ValueError("Vložený obrázek nelze vykreslit.")
-        page = image[0]
-        if page.rect.width * page.rect.height > MAX_PIXELS:
-            raise ValueError("Vložený obrázek překračuje limit velikosti.")
-        return page.get_pixmap(alpha=False).tobytes("png")
-
-
 def resolve(base, target):
     """Resolve a relationship target relative to the folder of its source part."""
     parts = [part for part in base.split("/") if part]
@@ -436,6 +429,10 @@ def redact_nodes(nodes, rules):
     for _ in range(3):
         if not redact_nodes_once(nodes, rules):
             break
+    # Gluing runs can hide a value that one run shows by itself ("+" and "777 123 456").
+    if len(nodes) > 1:
+        for node in nodes:
+            redact_nodes([node], rules)
 
 
 def redact_nodes_once(nodes, rules):
@@ -494,7 +491,43 @@ def office_blocks(root, suffix):
             yield [node]
 
 
+def redact_frames(data, kind, rules, tessdata):
+    """Redact every frame of a TIFF, GIF or WEBP and save it back in the same format.
+
+    The frames are rebuilt from pixels, so EXIF, XMP, ICC profiles, comments and TIFF tags are gone.
+    Pillow's own decompression-bomb limit (Image.MAX_IMAGE_PIXELS) stays on; MAX_PIXELS applies per frame.
+    """
+    try:
+        with Image.open(BytesIO(data)) as image:
+            if image.format != kind:
+                raise ValueError("Vložený obrázek neodpovídá své příponě.")
+            if getattr(image, "n_frames", 1) > MAX_FRAMES:
+                raise ValueError("Vložený obrázek má příliš mnoho snímků.")
+            loop = image.info.get("loop")
+            frames, durations = [], []
+            for frame in ImageSequence.Iterator(image):
+                if frame.width * frame.height > MAX_PIXELS:
+                    raise ValueError("Vložený obrázek překračuje limit velikosti.")
+                durations.append(frame.info.get("duration", 0))
+                buffer = BytesIO()
+                frame.convert("RGB").save(buffer, "PNG")
+                with Image.open(BytesIO(redact_image(buffer.getvalue(), "png", rules, tessdata))) as clean:
+                    frames.append(clean.convert("RGB"))
+    except (OSError, SyntaxError, EOFError, Image.DecompressionBombError) as error:
+        raise ValueError("Vložený obrázek nelze vykreslit.") from error
+    options = {} if kind == "TIFF" else {"duration": durations}
+    if loop is not None and kind != "TIFF":
+        options["loop"] = loop
+    if kind == "WEBP":
+        options["lossless"] = True
+    output = BytesIO()
+    frames[0].save(output, kind, save_all=True, append_images=frames[1:], **options)
+    return output.getvalue()
+
+
 def redact_image(data, extension, rules, tessdata):
+    if extension in FRAMED:
+        return redact_frames(data, FRAMED[extension], rules, tessdata)
     if extension == "bmp":
         from PySide6.QtCore import QBuffer, QIODevice
         from PySide6.QtGui import QImage
@@ -627,9 +660,9 @@ def redact_part(name, root, suffix, rules, columns, dropped, hidden=frozenset())
         local = etree.QName(node).localname
         for attr, value in node.attrib.items():
             name = etree.QName(attr).localname
-            if name in TECHNICAL_ATTRIBUTES or (name == "val" and local in TECHNICAL_ELEMENTS):
+            if name in TECHNICAL_ATTRIBUTES or local in FONT_ELEMENTS or (name == "val" and local in TECHNICAL_ELEMENTS):
                 continue
-            if rules.find(value):
+            if rules.find(value, generic=False):
                 raise ValueError("Citlivý údaj v názvu nebo popisku vyžaduje ruční úpravu.")
 
 
@@ -658,12 +691,8 @@ def redact_office(source, destination, rules, tessdata=None):
             if media:
                 data = redact_image(data, media[1].lower(), rules, tessdata)
             elif name in renamed:
-                # GIF and TIFF go through OCR; vector and other formats (EMF, WMF,
-                # SVG) cannot be checked and are replaced by a black image.
-                if CONVERTED_MEDIA.fullmatch(name):
-                    data = redact_image(to_png(data), "png", rules, tessdata)
-                else:
-                    data = black_png()
+                # Vector and other formats (EMF, WMF, SVG) cannot be checked and are replaced by a black image.
+                data = black_png()
                 entry = ZipInfo(renamed[name], entry.date_time)
                 entry.compress_type = ZIP_DEFLATED
             elif embedded:

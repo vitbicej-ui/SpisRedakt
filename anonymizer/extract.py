@@ -27,6 +27,7 @@ from lxml import html as lxml_html
 import pymupdf as pdf
 
 from . import formats
+from .forms import register_text
 from .documents import MAX_PIXELS, blank, recognize_image, slovak_register
 from .formats import SUPPORTED, FormatError, decode, identify, size_limit
 from .office import DRAW, SHEET, WORD, column_index, xml_root
@@ -954,14 +955,16 @@ def _pdf(ctx, path):
             blocks, seen = _pdf_page(ctx, page)
             if slovak_register(seen):
                 raise _Skip("withheld_slovak_register")
+            if register_text(seen):
+                raise _Skip("withheld_cz_register")
             pages.append(Page(number, blocks))
             ctx.page()
     return _Result(pages, [], [])
 
 
-def _tiff(ctx, path):
+def _tiff(ctx, path, suffix=".tif"):
     pages = []
-    with pdf.open(path, filetype="tiff") as scan:
+    with formats.open_scan(path, suffix) as scan:
         if not scan.page_count or scan.page_count > 500:
             raise _Skip("scan_pages")
         for number, page in enumerate(scan, 1):
@@ -970,6 +973,8 @@ def _tiff(ctx, path):
             else:
                 _need_ocr(ctx)
                 found = ocr_blocks(_render(page), ctx.tessdata)
+                if register_text(" ".join(found)):
+                    raise _Skip("withheld_cz_register")
                 pages.append(Page(number, [Block("p", text=t, ocr=True) for t in found] or [Block("image")]))
             ctx.page()
     return _Result(pages, [], [])
@@ -1166,7 +1171,7 @@ def _extract(ctx, path, suffix):
     if suffix == ".pdf":
         return _pdf(ctx, path)
     if suffix in formats.SCANS:
-        return _tiff(ctx, path)
+        return _tiff(ctx, path, suffix)
     if suffix in {".png", ".jpg", ".jpeg", ".bmp"}:
         return _image(ctx, path)
     if suffix == ".docx":

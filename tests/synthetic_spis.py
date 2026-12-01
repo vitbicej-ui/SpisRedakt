@@ -40,6 +40,33 @@ CLERK = "Božena Linhartová"
 CERTIFIED = f"Shodu s prvopisem potvrzuje {CLERK}, vedoucí kanceláře."
 
 
+RULE_CASES = [
+    "Vozidlo, RZ 1AB 2345, bylo zajištěno.",
+    "VIN WVWZZZ1JZXW000001 vozidla.",
+    "Viz www.priklad-firma.cz pro detail.",
+    "ID DS: abc1234 uvedeno.",
+    "Plať na 123456789/0100 ihned.",
+    "IBAN SK31 1200 0000 1987 4263 7541 uveden.",
+    "DIČ SK2020123456 firmy.",
+    "Tel. +421 905 123 456 volat.",
+    "Preukaz č. AB123456 platný.",
+    "Identifikační číslo osoby 12345678 uvedeno.",
+    "Narozen 850314/1237 a RČ 8503141237.",
+    "Rodné číslo 850314/1234 v textu.",
+    "Účtem č. 19-2000145399/0800 vedeným.",
+    "Žalovaný pan Jan Novák bydlí v Kolíně.",
+    "Zasedl Petr Dvořák a Marie Králová.",
+    "Meno: Ján Kováč, bytom Hlavná 12, Košice.",
+    "Žalobce ALFA Stavby s.r.o. podal žalobu.",
+]
+
+
+# Known gaps, see STATUS.md. These sentences are checked by the rules only, not in the case file, because the
+# release check would refuse the whole Markdown: a company whose legal form is followed by words is labelled as a
+# person and "s.r.o." is left; the label after the Slovak field "Meno:" is found again as a personal value.
+RULE_GAPS = {"Meno: Ján Kováč, bytom Hlavná 12, Košice."}
+
+
 @dataclass(frozen=True)
 class Person:
     first: str
@@ -445,7 +472,15 @@ def build_spis(target_zip, scan_pages=2):
     files["06_prilohy/14_potvrzeni_o_zaplaceni.pdf"] = receipt
     files["06_prilohy/14_potvrzeni_o_zaplaceni_kopie.pdf"] = receipt
 
+    # 15. Short cases for the rules, one per sentence (see RULE_CASES); the kinds found are in tests/test_rule_cases.py.
+    files["07_doplnek/15_doplnek_pravidla.docx"] = docx(
+        lambda document: [document.add_paragraph(line) for line in RULE_CASES if line not in RULE_GAPS])
+
     with zipfile.ZipFile(target_zip, "w", zipfile.ZIP_DEFLATED) as archive:
         for name, data in files.items():
             archive.writestr(name, data)
-    return STAFF + [value for person in PEOPLE.values() for value in person.values()]
+    cases = [Value("UCET", "123456789/0100"), Value("UCET", "19-2000145399/0800"), Value("RC", "850314/1237"),
+             Value("RC", "8503141237"), Value("RC", "850314/1234"), Value("DOKLAD", "AB123456"),
+             Value("ICO", "12345678"), Value("TELEFON", "905 123 456"), Value("JMENO", "Petr Dvořák"),
+             Value("JMENO", "Marie Králová")]
+    return STAFF + [value for person in PEOPLE.values() for value in person.values()] + cases

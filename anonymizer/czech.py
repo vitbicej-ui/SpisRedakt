@@ -384,13 +384,43 @@ def family_findings(text, families, local, contexts=True):
 
 
 CITY = rf"(?:{CAP})(?:{SPACE}(?:(?:nad|pod|u|na|ve|v|a){SPACE})?{CAP}){{0,3}}"
-STREET = rf"(?:{CAP}|[A-ZÁČĎÉĚÍŇÓŘŠŤÚŮÝŽ]\.|[a-záčďéěíňóřšťúůýž]{{2,}})(?:{SPACE}(?:{CAP}|[a-záčďéěíňóřšťúůýž]{{1,}})){{0,3}}"
+STREET = rf"(?:{CAP}|[KUVSZO](?=[ \t]+[{UPPER}])|[A-ZÁČĎÉĚÍŇÓŘŠŤÚŮÝŽ]\.|[a-záčďéěíňóřšťúůýž]{{2,}})(?:{SPACE}(?:{CAP}|[a-záčďéěíňóřšťúůýž]{{1,}})){{0,3}}"
 NUMBER = r"\d{1,5}(?:/\d{1,4})?[a-z]?(?![\w/.]\d|\w)"
 POSTCODE = r"\d{3}[ \t]?\d{2}"
+# Address parts on one line: "Beroun-Město", "Kolín II", "Praha 4 – Nusle"; a PSČ with its town.
+LINE_CITY = rf"{CAP}(?:-{CAP})?(?:[ \t]+(?:(?:nad|pod|u|na|ve|v)[ \t]+)?{CAP}){{0,3}}"
+CITY_FULL = rf"{LINE_CITY}(?:[ \t]+(?:[IVX]{{1,4}}|\d{{1,2}})(?![\w/.]))?(?:[ \t]*[–-][ \t]*{LINE_CITY})?"
+POSTAL = rf"(?<![\d,.])\d{{3}}[ \t.]?\d{{2}}[ \t]+(?!(?:Kč|Sb|EUR|CZK)\b){CITY_FULL}"
+# A street without a cue starts with a capital ("Lipová", "K Lesu", "U Rybníka", "nám." only inside).
+OFFICE_BEFORE = re.compile(r"(?i:úřad\w*|soud\w*|pracovišt\w*|správ\w*|pobočk\w*)[ \t]+\Z")
+# Words of courts and offices never belong to a street ("Exekutorský úřad Praha 5" above an address).
+NOT_STREET = r"(?!(?i:exekutor|okresní|krajsk|obvodní|městsk|vrchní|nejvyšší|katastr|finanční|úřad|soud|pracovišt|správ|komor|kancelář|ministerstv|polici|odbor|odděl))"
+LINE_STREET = (rf"{NOT_STREET}(?:{CAP}|[KUVSZO](?=[ \t]+[{UPPER}])|[{UPPER}]\.)"
+               rf"(?:[ \t]+{NOT_STREET}(?:{CAP}|[a-záčďéěíňóřšťúůýž]{{1,}}\.?)){{0,3}}")
+# A town part between the street and the PSČ ("Beroun-Město", "Kolín II"), never ending with a number.
+MIDDLE = rf"{LINE_CITY}(?:[ \t]+[IVX]{{1,4}}(?!\w))?(?:[ \t]*[–-][ \t]*{LINE_CITY})?"
+BLOCK_TAIL = rf"(?:[ \t]*[–-][ \t]*{LINE_CITY})?(?:[ \t]*[,\n][ \t\n]*{MIDDLE})?[ \t]*[,\n][ \t\n]*{POSTAL}"
+# After the house number: "– Žabovřesky", then a town part followed by a PSČ, a PSČ and town, or ", Kolín".
+ADDRESS_TAIL = (rf"(?:[ \t]*[–-][ \t]*{LINE_CITY})?"
+                rf"(?:(?:[ \t]*[,\n][ \t\n]*{MIDDLE})?[ \t]*[,\n][ \t\n]*{POSTAL}|[ \t]*,[ \t]*{CITY_FULL})?")
 ADDRESS_CUE = re.compile(r"\b(?:bytem|bydlí(?:cí)?|sídlem|trval(?:ý pobyt|e bytem)|(?:doručovací )?adresa)\b[ \t\n]*:?[ \t\n]*", re.I)
-ADDRESS = re.compile(rf"(?:{STREET}{SPACE}{NUMBER}(?:[ \t\n]*,[ \t\n]*(?:{POSTCODE}{SPACE})?{CITY})?|{CITY}[ \t\n]*,[ \t\n]*{STREET}{SPACE}{NUMBER}|{CITY}{SPACE}{NUMBER})(?=$|[\s,.;)])")
+ADDRESS = re.compile(rf"(?:{STREET}{SPACE}{NUMBER}{ADDRESS_TAIL}|{CITY}[ \t\n]*,[ \t\n]*{STREET}{SPACE}{NUMBER}|{CITY}{SPACE}{NUMBER})(?=$|[\s,.;)])")
+# A town alone after a cue of living somewhere ("bydlí v Kolíně", "zdržuje se v Hradci Králové", "bytem Kolín,").
+TOWN = re.compile(
+    rf"(?<!\w)(?:(?:bydl(?:í|ím|el|ela|eli|ící)|(?:se[ \t]+)?zdržuj(?:e|í|i)(?:[ \t]+se)?|pobýv(?:á|ám)|bytem|"
+    rf"s[ \t]+bydlištěm|trvale[ \t]+(?:hlášen[aáý]?|bytem)|(?:je|jsem)[ \t]+trvale[ \t]+hlášen[aáý]?|"
+    rf"přestěhoval[ai]?[ \t]+se)[ \t]+(?:(?:nyní|nově|momentálně|trvale)[ \t]+)?(?:v|ve|do)[ \t]+({CITY}(?:[ \t]+\d{{1,2}})?)"
+    rf"|bytem[ \t]+({CITY})(?=[ \t]*[,;.)]|[ \t]*$))", re.M)
 FREE_ADDRESS = re.compile(rf"(?<!\w)(?:{CITY}[ \t\n]*,[ \t\n]*(?:{CAP}|[A-Z]\.){SPACE}(?:{CAP}{SPACE})?{NUMBER}|{CITY}{SPACE}{NUMBER}[ \t\n]*,[ \t\n]*(?:{POSTCODE}{SPACE})?{CITY})(?=$|[\s,.;)])")
-BIRTH = re.compile(r"\b(?:nar(?:ozen(?:ý|á|ého|é|ému|ou)?)?\.?|datum[ \t\n]+narození|dat\.[ \t\n]*nar\.)[ \t\n]*:?[ \t\n]*(?:dne[ \t\n]+)?(\d{1,2})\.[ \t\n]*(\d{1,2})\.[ \t\n]*(\d{4})(?!\d)", re.I)
+# Addresses without a cue: a street line followed by a PSČ (letter heads, address blocks), a PSČ with
+# its town, a building in a land register extract ("Vrdy, č. p. 62") and a cadastral area or town field.
+EXTRA_ADDRESS = [re.compile(pattern, re.M) for pattern in (
+    rf"(?<!\w){LINE_STREET}[ \t]+{NUMBER}{BLOCK_TAIL}(?=$|[\s,.;)])",
+    rf"{POSTAL}(?=$|[\s,.;)])",
+    rf"(?<!\w){LINE_CITY},[ \t]*č\.[ \t]*p\.[ \t]*\d{{1,5}}(?!\d)",
+    rf"(?:(?i:katastrální[ \t\n]+[uú]zem[íi]|k\.[ \t]*ú\.)[ \t]*:?|(?i:obec)[ \t]*:)[ \t\n]*((?-i:{CITY_FULL}))",
+)]
+BIRTH = re.compile(r"\b(?:nar(?:ozen(?:ý/á|á/ý|ý\(á\)|\(a\)|ý|á|a|ého|é|ému|ou|ým)?)?\.?|datum[ \t\n]+narození|dat\.[ \t\n]*nar\.)[ \t\n]*:?[ \t\n]*(?:dne[ \t\n]+)?(\d{1,2})\.[ \t\n]*(\d{1,2})\.[ \t\n]*(\d{4})(?!\d)", re.I)
 CASE = re.compile(r"(?:sp\.[ \t\n]*zn\.|č\.[ \t\n]*j\.|spisová značka|číslo jednací)[ \t\n]*:?[ \t\n]*((?:\d{1,4}[ \t\n]+)?[A-ZČŘŠŽ][A-Za-zČŘŠŽčřšž]{0,7}[ \t\n]*\d{1,6}/\d{2,4}(?:-\d+)?)")
 # Case-law citations stay: they identify a public decision, not the parties.
 # A citation is recognised by a cue in the same sentence ("srov.", "viz",
@@ -503,9 +533,9 @@ def company_matches(text):
     windows = []
     for hit in COMPANY_START.finditer(text):
         if COMPANY_END.match(text, hit.start()):
-            # The name is at most 101 characters before the blanks that precede the form.
+            # The name is at most 101 characters before the blanks (and comma) that precede the form.
             first = hit.start()
-            while first and text[first - 1] in " \t":
+            while first and text[first - 1] in " \t,":
                 first -= 1
             windows.append((max(first - 101, 0), hit.start()))
     windows.sort()
@@ -524,9 +554,64 @@ def company_matches(text):
                 position = word.start() + 1
 
 
+COMPANY_FORM = re.compile(r"(?:a\.[ \t]*s\.|s\.[ \t]*r\.[ \t]*o\.|spol\.[ \t]*s[ \t]*r\.[ \t]*o\.)(?!\w)", re.I)
+TOKEN_BEFORE = re.compile(r"([\w&+'’.-]+)[ \t]*\Z")
+FORM_GAP = re.compile(r",?[ \t]*\Z")
+COMPANY_ROLE = ("povinn", "oprávněn", "žalobc", "žalobk", "žalovan", "dlužn", "věřitel", "společnost", "firm",
+                "navrhovatel", "odpůrc", "zaměstnavatel", "dodavatel", "odběratel", "pronajímatel", "nájemc", "plátc")
+
+
+def company_in_sentence(text):
+    """Company whose legal form is followed by more text ("Žalobce ALFA s.r.o. podal..."), which COMPANY
+    leaves alone: the name is the run of capitalized words (and "&", "+", "-", numbers) before the form."""
+    for hit in COMPANY_START.finditer(text):
+        form = COMPANY_FORM.match(text, hit.start())
+        if not form or not hit.start() or text[hit.start() - 1] not in " \t" or COMPANY_END.match(text, hit.start()):
+            continue
+        start = None
+        position = hit.start() - len(FORM_GAP.search(text[max(0, hit.start() - 8):hit.start()])[0])
+        while True:
+            low = max(0, position - 60)
+            token = TOKEN_BEFORE.search(text[low:position])
+            if token is None:
+                break
+            word = token[1]
+            folded = word.casefold()
+            if word in {"&", "+", "-"} and start is not None:
+                position = low + token.start(1)
+            elif (word[0].isupper() or word[0].isdigit()) and not company_role(word):
+                start = position = low + token.start(1)
+            else:
+                break
+        if start is not None:
+            yield start, form.end(), text[start:form.end()]
+
+
+def company_role(word):
+    folded = word.casefold()
+    return folded.startswith(COMPANY_ROLE) or folded in NOT_SURNAME or folded in BEFORE_SURNAME_NOT
+
+
+def trim_company(text, start, end):
+    """Start of a company name without leading roles and lower-case words ("Oprávněná ALFA s.r.o.")."""
+    forms = list(COMPANY_FORM.finditer(text, start, end))
+    limit = forms[-1].start() if forms else end
+    name = None
+    for word in re.finditer(r"\S+", text[start:limit]):
+        value = word[0].strip(",„“\"")
+        if value.casefold().startswith(COMPANY_ROLE):
+            name = None                  # "Plátce mzdy Beta, a.s.": a role ends what came before
+        elif name is None and not (value[:1].islower() or company_role(value)):
+            name = start + word.start()  # lower-case words inside a name stay ("Hutní závody")
+    return start if name is None else name
+
+
 def contextual_findings(text, known_surnames=(), families=(), contexts=True, given=None):
     for match in company_matches(text):
-        yield *match.span(1), "ORGANIZACE", match[1]
+        start = trim_company(text, *match.span(1))
+        yield start, match.end(1), "ORGANIZACE", text[start:match.end(1)]
+    for start, end, name in company_in_sentence(text):
+        yield start, end, "ORGANIZACE", name
     for match in colon_lines(SLOVAK_FIELD, text):
         yield *match.span(1), "OSOBNI_UDAJ", match[1]
     for match in colon_lines(FORM_FIELD, text):
@@ -552,7 +637,19 @@ def contextual_findings(text, known_surnames=(), families=(), contexts=True, giv
         if match:
             yield *match.span(), "ADRESA", address_identity(match[0])
     for match in FREE_ADDRESS.finditer(text):
-        yield *match.span(), "ADRESA", address_identity(match[0])
+        start = match.start()
+        if OFFICE_BEFORE.search(text, max(0, start - 30), start) and "," in match[0]:
+            # "Exekutorský úřad Jihlava, Jungmannova 12": the town belongs to the office, the street follows.
+            start = text.index(",", start) + 1
+            start += len(text[start:]) - len(text[start:].lstrip())
+        yield start, match.end(), "ADRESA", address_identity(text[start:match.end()])
+    for pattern in EXTRA_ADDRESS:
+        for match in pattern.finditer(text):
+            group = 1 if match.lastindex else 0
+            yield *match.span(group), "ADRESA", address_identity(match[group])
+    for match in TOWN.finditer(text):
+        group = 1 if match[1] else 2
+        yield *match.span(group), "ADRESA", address_identity(match[group])
     end = 0
     surnames = set()
     local = set()
@@ -637,7 +734,7 @@ def initial_findings(text, known):
 
 
 COMPANY = re.compile(
-    r"(?<!\w)([^\W\d_][\w&.'’ -]{0,100}?[ \t]+(?:a\.[ \t]*s\.|s\.[ \t]*r\.[ \t]*o\.|spol\.[ \t]*s[ \t]*r\.[ \t]*o\.))(?=[ \t]*[,;)]|[ \t]*$)",
+    r"(?<!\w)([^\W\d_][\w&.'’ -]{0,100}?,?[ \t]+(?:a\.[ \t]*s\.|s\.[ \t]*r\.[ \t]*o\.|spol\.[ \t]*s[ \t]*r\.[ \t]*o\.))(?=[ \t]*[,;)]|[ \t]*$)",
     re.I | re.M,
 )
 SLOVAK_FIELD = re.compile(
@@ -650,16 +747,17 @@ SLOVAK_FIELD = re.compile(
 # Column headers whose cells hold one structured value each. Headers must match
 # completely, so "Datum podpisu" or "Poznámka k telefonu" stay untouched.
 COLUMN_HEADERS = [(kind, re.compile(pattern, re.I)) for kind, pattern in (
-    ("NAROZENI", r"(?:datum|dat\.)[ ]*(?:narození|nar\.?)|narozen[aáý]?|nar\.|datum a místo narození"),
+    ("NAROZENI", r"(?:datum|dat\.)[ ]*(?:narození|nar\.?)|narozen(?:[aáý]|\(a\)|/a|/á|ý/á)?|nar\.|datum a místo narození"),
     ("RC", r"rodné[ ]+číslo|r\.?[ ]*č\.?"),
     ("ICO", r"ičo?|identifikační[ ]+číslo(?:[ ]+osoby)?"),
     ("DIC", r"dič|daňové[ ]+identifikační[ ]+číslo"),
     ("DOKLAD", r"(?:číslo|č\.)[ ]*(?:op|pasu|dokladu(?:[ ]+totožnosti)?|občanského[ ]+průkazu)|op|doklad(?:[ ]+totožnosti)?"),
     ("TELEFON", r"(?:mobilní[ ]+)?telefon(?:ní[ ]+číslo)?|tel\.?(?:[ ]*č\.)?|mobil"),
     ("EMAIL", r"e-?mail(?:ová[ ]+adresa)?"),
-    ("UCET", r"(?:číslo[ ]+)?(?:bankovního[ ]+)?(?:účet|účtu)|bankovní[ ]+spojení|iban"),
-    ("ADRESA", r"(?:adresa(?:[ ]+(?:trvalého[ ]+)?(?:pobytu|bydliště))?|bydliště|trvalý[ ]+pobyt|bytem|doručovací[ ]+adresa)"),
-    ("OSOBA", r"jméno(?:[ ]+a[ ]+příjmení)?|příjmení(?:[ ]+a[ ]+jméno)?|celé[ ]+jméno|(?:jméno[ ]+)?(?:účastník|dědic|svědek|zákonný[ ]+zástupce)"),
+    ("UCET", r"(?:číslo[ ]+)?(?:bankovního[ ]+)?(?:účet|účtu)|bankovní[ ]+(?:spojení|účet)|iban"),
+    ("ADRESA", r"(?:adresa(?:[ ]+(?:trvalého[ ]+)?(?:pobytu|bydliště))?|bydliště|trvalé[ ]+bydliště|místo[ ]+trvalého[ ]+pobytu|trvalý[ ]+pobyt|bytem|doručovací[ ]+adresa)"),
+    ("SPZ", r"rz|spz|ečv?|registrační[ ]+značka(?:[ ]+vozidla)?"),
+    ("OSOBA", r"jméno(?:[ ]+a[ ]+příjmení)?|příjmení(?:[ ]+a[ ]+jméno)?|celé[ ]+jméno|(?:jméno[ ]+)?(?:účastník|dědic|svědek|zákonný[ ]+zástupce)|povinn[ýá]|dlužník|dlužnice|jméno[ ]+(?:povinného|povinné|dlužníka)"),
 )]
 LABEL = re.compile(r"\[[A-Z_]+-\d+\]")
 # "Label: value" at the start of a line or after a semicolon, e.g. in forms
@@ -692,6 +790,9 @@ def column_kind(header):
     for kind, pattern in COLUMN_HEADERS:
         if pattern.fullmatch(text):
             return kind
+    if "/" in text:
+        # "Nar. / IČO": a column of two kinds of value takes the first kind that it names.
+        return next(filter(None, map(column_kind, text.split("/"))), None)
     return None
 
 

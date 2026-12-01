@@ -1,5 +1,6 @@
 import hashlib
 import io
+import itertools
 import os
 import re
 from pathlib import Path
@@ -1427,16 +1428,19 @@ class ProcessingTests(unittest.TestCase):
         text = synthetic_file()
         self.assertEqual(len(text), 81225)
         replaced, count = Rules().replace(text)
-        self.assertEqual(count, 2193)
+        # 2193 -> 2268 when companies were learned across texts ("Zkušební Leasing ve věci rozhodl"
+        # after "Zkušební Leasing s.r.o.") and leading words were trimmed ("uvedl, že ALFA s.r.o."). The hashes
+        # changed again when streets with "U"/"K" and a trailing district number ("Praha 1") joined addresses.
+        self.assertEqual(count, 2268)
         self.assertEqual(hashlib.sha256(replaced.encode()).hexdigest(),
-                         "00a60cf0ead5d8303899091355997d9e3804a01bf701e1105692bf011b4d0c92")
+                         "5176bf0fc97dfb4263c946d8c4eb658d193edb952fb23cf28a3634b85e863ad6")
         # Paragraph by paragraph with one shared Rules, as the Office formats do. The hash changed
         # when bare surnames became replaceable (14 lines "... také Bílá J." now give the label
         # instead of "Bílá"); every other line, and the whole-text hash above, are unchanged.
         shared = Rules()
         pieces = [shared.replace(line)[0] for line in text.split("\n")]
         self.assertEqual(hashlib.sha256("\n".join(pieces).encode()).hexdigest(),
-                         "7b68591eb14723f353db5eb0ab9fcb6952108b8230d496a9c7a22d2add57e636")
+                         "197e3ef7d0609023e9e1ae93d42c7af831efeae06a302a2654a026e4b9c781a5")
         for kind in ("OSOBA", "ADRESA", "ORGANIZACE", "TELEFON", "EMAIL", "ICO", "SPIS", "RC", "UCET", "IBAN",
                      "DIC", "DOKLAD", "NAROZENI", "OSOBNI_UDAJ"):
             self.assertRegex(replaced, rf"\[{kind}-\d+\]")
@@ -1455,9 +1459,14 @@ class ProcessingTests(unittest.TestCase):
             "INITIAL_LAST": (czech.initial_last_matches, czech.INITIAL_LAST),
         }
         for kind, scan in rules_module.SCANNERS.items():
-            plain[kind] = (scan, rules_module.COMPILED[kind])
+            if kind != "WEB":  # WEB filters its matches on purpose (public sites, brands), see test_rule_cases
+                plain[kind] = (scan, rules_module.COMPILED[kind])
         found = dict.fromkeys(plain, 0)
-        for text in token_strings(4000):
+        # Kinds that the random fragments rarely build: one fixed sentence each, with its own boundaries.
+        fixed = ["Vozidlo, RZ 1AB 2345, a VIN WVWZZZ1JZXW000001.", "ID DS: abc1234.",
+                 "Na 123456789/0100, IBAN SK31 1200 0000 1987 4263 7541, DIČ SK2020123456.",
+                 "Identifikační číslo osoby 12345678, Preukaz č. AB123456."]
+        for text in itertools.chain(token_strings(4000), fixed):
             for kind, (scan, pattern) in plain.items():
                 expected = [match.regs for match in pattern.finditer(text)]
                 self.assertEqual([match.regs for match in scan(text)], expected, (kind, text))
@@ -2208,6 +2217,21 @@ class NumericRuleTests(unittest.TestCase):
                 output = markdown.render(documents, rules)
                 self.assertIn(expected, output.text)
                 self.assertEqual("[CI…] dlouhé číslo ze skenu, možný údaj" in output.text, ocr)
+
+
+class OfficeNodeTests(unittest.TestCase):
+    def test_nodes_are_redacted_one_by_one(self):
+        """Gluing runs of one block can hide a value that each run shows on its own."""
+        from lxml import etree
+        from anonymizer.office import redact_nodes
+        nodes = [etree.Element("t"), etree.Element("t")]
+        nodes[0].text, nodes[1].text = "+", "777 123 456"
+        rules = Rules()
+        self.assertEqual(rules.find("".join(node.text for node in nodes)), [])
+        redact_nodes(nodes, rules)
+        for node in nodes:
+            self.assertEqual(rules.find(node.text), [], node.text)
+        self.assertNotIn("777 123 456", nodes[1].text)
 
 
 if __name__ == "__main__":

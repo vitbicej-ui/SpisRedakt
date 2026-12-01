@@ -187,7 +187,7 @@ def check(root, rules):
         if rules.find(node.text or "") or rules.find(node.tail or ""):
             raise ValueError("Citlivý údaj zůstal v části dokumentu, kterou nelze bezpečně upravit.")
         for attribute, value in node.attrib.items():
-            if rules.find(value):
+            if rules.find(value, generic=False):
                 raise ValueError("Citlivý údaj zůstal v atributu dokumentu. Zkontrolujte jej ručně.")
     for block in root.iter(*BLOCKS):
         if rules.find(block_text(block)):
