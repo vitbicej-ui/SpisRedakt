@@ -9,6 +9,8 @@ from zipfile import ZipFile
 from docx import Document
 import pymupdf as pdf
 
+from . import forms
+
 
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 PARTS = re.compile(r"word/(?:document|header\d+|footer\d+|footnotes|endnotes)\.xml")
@@ -215,15 +217,48 @@ def slovak_register(text):
                 or ("priezvisko" in folded and re.search(r"narodenia|ziadatel", folded)))
 
 
-def recheck(pixmap, rules, tessdata, redacted):
+def fill_area(pixmap, rect):
+    """Black out a pixel rectangle (clipped to the page, no margin) and return the IRect that was filled (None when nothing was)."""
+    area = rect.irect & pixmap.irect
+    if area.is_empty:
+        return None
+    fill_black(pixmap, area)
+    return area
+
+
+def form_areas(sources, width):
+    """Pixel rectangles of the values of a Czech register form page, or None for any other page.
+
+    Only a page titled as a register extract or dense with personal-field labels is a form page; a
+    titled page where no label is found is held, because its fields cannot be located.
+    """
+    labelled = [forms.find_labels(forms.page_words(*source[:3])) for source in sources]
+    found = set().union(*(forms.fields(labels) for labels in labelled))
+    if forms.TITLE.search(forms.fold(" ".join(source[0] for source in sources))):
+        if not found:
+            raise ValueError("Výpis z rejstříku trestů nebyl vydán: na stránce nebyla nalezena osobní pole.")
+    elif len(found) < forms.DENSITY:
+        return None
+    return [area for labels in labelled for area in forms.band_areas(labels, width)]
+
+
+def recheck(pixmap, rules, tessdata, redacted, form=False):
     """Read the finished page image again by OCR, independently of what the first pass found: a value the
-    rules still find is blacked out (at most twice), and a value that stays holds the file."""
+    rules still find (or, on a form page, any text still readable beside a field label) is blacked out
+    (at most twice), and a value that stays holds the file."""
     for round_ in range(3):
         text, boxes, matrix = recognize_image(pixmap, tessdata)
-        if not rules.find(text, ocr=True):
+        found = rules.find(text, ocr=True)
+        words = forms.page_words(text, boxes, matrix) if form else []
+        stray = forms.values(forms.find_labels(words), words) if form else []
+        if not found and not stray:
             return
         if round_ < 2:
-            redacted.extend(redact_geometry(pixmap, rules, text, boxes, matrix, True))
+            if found:
+                redacted.extend(redact_geometry(pixmap, rules, text, boxes, matrix, True))
+            redacted.extend(filter(None, (fill_area(pixmap, word.rect) for word in stray)))
+    if stray and not found:
+        raise ValueError("PDF nebylo vydáno: pole formuláře zůstalo nezačerněné.")
     raise ValueError("PDF nebylo vydáno: ve výstupním obrazu zůstal čitelný údaj.")
 
 
@@ -258,10 +293,12 @@ def redact_pdf(source, destination, rules, tessdata=None, force_ocr=False):
             if slovak_register(" ".join(source[0] for source in sources)):
                 raise ValueError("Slovenský výpis nebo formulář nebyl vydán: rozložení osobních polí zatím nelze spolehlivě ověřit.")
             redacted = [pixmap.irect] if blacked else []
+            areas = None if blacked else form_areas(sources, pixmap.width)
+            redacted.extend(filter(None, (fill_area(pixmap, area) for area in areas or ())))
             for content, geometry, transform, ocr in sources:
                 redacted.extend(redact_geometry(pixmap, rules, content, geometry, transform, ocr))
             if tessdata is not None and (Path(tessdata) / "ces.traineddata").is_file() and not blacked:
-                recheck(pixmap, rules, tessdata, redacted)
+                recheck(pixmap, rules, tessdata, redacted, areas is not None)
             target = output.new_page(width=page.rect.width, height=page.rect.height)
             target.insert_image(target.rect, pixmap=pixmap, keep_proportion=False)
             expected.append(redacted)
