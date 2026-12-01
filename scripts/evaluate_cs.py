@@ -136,21 +136,21 @@ def text_counters(source_text, output_text):
 
 
 def covered(source_page, output_page, rect):
-    """Share of the white background inside ``rect`` of the source page that is black in the output."""
+    """Share of the columns of ``rect`` that are blacked out in the output (and were not solid in the source)."""
     scale = output_page.rect.width / source_page.rect.width
     before = source_page.get_pixmap(dpi=100, clip=rect, colorspace=pymupdf.csGRAY, annots=False)
     after = output_page.get_pixmap(matrix=pymupdf.Matrix(100 / 72 / scale, 100 / 72 / scale), clip=rect * scale,
                                    colorspace=pymupdf.csGRAY, annots=False)
     width, height = min(before.width, after.width), min(before.height, after.height)
-    white = black = 0
-    for row in range(height):
-        old = before.samples[row * before.stride:row * before.stride + width]
-        new = after.samples[row * after.stride:row * after.stride + width]
-        for light, dark in zip(old, new):
-            if light > 200:
-                white += 1
-                black += dark < 40
-    return black / white if white else 0.0
+    if not width or not height:
+        return 0.0
+
+    def solid(pixmap, column):
+        # A black-out fills the whole height of the line; a letter never does.
+        dark = sum(pixmap.samples[row * pixmap.stride + column] < 40 for row in range(height))
+        return dark >= 0.9 * height
+
+    return sum(solid(after, column) and not solid(before, column) for column in range(width)) / width
 
 
 def geometry_counters(source, destination, tessdata, scan):
