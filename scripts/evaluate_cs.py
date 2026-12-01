@@ -4,7 +4,8 @@ Every case folder of the split is processed as one batch (anonymized copies). Th
 released document is read in all its layers (with OCR for scans) and compared with the
 manifest. Prints only counts by kind, never a value:
 
-- recall by kind (share of occurrences that no longer appear in the output),
+- recall by kind (share of occurrences that no longer appear in the output; for a PDF or scan released
+  as an image, each occurrence is located on the source page and checked in the output pixels),
 - share of protected text (courts, laws, amounts...) that was hidden although it must stay,
 - share of released documents and share of documents released without any leak of a
   natural person's identifier (a held document counts as a failure).
@@ -28,7 +29,8 @@ sys.path.insert(0, str(ROOT))
 
 from anonymizer.batch import process_folders  # noqa: E402
 import pymupdf  # noqa: E402
-from anonymizer.leaks import OCR_PIXELS, _ocr, layers  # noqa: E402
+from anonymizer.documents import ocr_path  # noqa: E402
+from anonymizer.leaks import layers  # noqa: E402
 from anonymizer.reasons import reason_code  # noqa: E402
 
 # Kinds compared character by character (separators between characters may vary or vanish).
@@ -72,35 +74,24 @@ def raster(path):
         return not any(page.get_text().strip() for page in document)
 
 
-def read_ocr(path, tessdata):
-    """Source PDF read the same way as a rasterized output: by OCR only, so OCR errors cancel out."""
-    with pymupdf.open(path) as document:
-        pages = [_ocr(page.get_pixmap(dpi=min(300, int(72 * (OCR_PIXELS / max(1, page.rect.width * page.rect.height))
-                                                      ** 0.5))), tessdata) for page in document]
-    return fold("\n".join(pages))
+def evaluate(document, count_protected, count_part, totals):
+    """Add one released document to ``totals``; return the leaked kinds of natural persons.
 
-
-def evaluate(document, source_text, output_text, totals):
-    """Add one released document to ``totals``; return the leaked kinds of natural persons."""
-    protected = collections.Counter(document["protected"])
-    for text, wanted in protected.items():
-        found = pattern(text, "PROTECTED")
-        present = min(wanted, len(found.findall(source_text)))
-        kept = min(present, len(found.findall(output_text)))
+    ``count_protected(text, wanted)`` gives (present, kept) and ``count_part(kind, part, wanted)`` gives
+    (leaks, present); protected text is counted first, so a city inside a court name is no leaked address.
+    """
+    for text, wanted in collections.Counter(document["protected"]).items():
+        present, kept = count_protected(text, wanted)
         totals["protected"] += present
         totals["protected_hidden"] += present - kept
         totals["protected_unverifiable"] += wanted - present
-        # A city in a court name is not a leaked address.
-        source_text, output_text = found.sub(" | ", source_text), found.sub(" | ", output_text)
     budget = {}
     for item in document["sensitive"]:
         for part in item["parts"]:
             key = (item["kind"], part)
             if key not in budget:
-                found = pattern(part, item["kind"])
                 wanted = sum(part in other["parts"] for other in document["sensitive"] if other["kind"] == item["kind"])
-                present = min(wanted, len(found.findall(source_text)))
-                budget[key] = [min(present, len(found.findall(output_text))), present]
+                budget[key] = list(count_part(item["kind"], part, wanted))
     leaked = collections.Counter()
     for item in document["sensitive"]:
         kind = item["kind"] if item["person"] else f"PO:{item['kind']}"
@@ -125,6 +116,80 @@ def evaluate(document, source_text, output_text, totals):
     return leaked
 
 
+def text_counters(source_text, output_text):
+    """Counters comparing all text layers (and OCR) of the source and of the output."""
+    texts = [source_text, output_text]
+
+    def count_protected(text, wanted):
+        found = pattern(text, "PROTECTED")
+        present = min(wanted, len(found.findall(texts[0])))
+        kept = min(present, len(found.findall(texts[1])))
+        texts[:] = [found.sub(" | ", item) for item in texts]
+        return present, kept
+
+    def count_part(kind, part, wanted):
+        found = pattern(part, kind)
+        present = min(wanted, len(found.findall(texts[0])))
+        return min(present, len(found.findall(texts[1]))), present
+
+    return count_protected, count_part
+
+
+def covered(source_page, output_page, rect):
+    """Share of the white background inside ``rect`` of the source page that is black in the output."""
+    scale = output_page.rect.width / source_page.rect.width
+    before = source_page.get_pixmap(dpi=100, clip=rect, colorspace=pymupdf.csGRAY, annots=False)
+    after = output_page.get_pixmap(matrix=pymupdf.Matrix(100 / 72 / scale, 100 / 72 / scale), clip=rect * scale,
+                                   colorspace=pymupdf.csGRAY, annots=False)
+    width, height = min(before.width, after.width), min(before.height, after.height)
+    white = black = 0
+    for row in range(height):
+        old = before.samples[row * before.stride:row * before.stride + width]
+        new = after.samples[row * after.stride:row * after.stride + width]
+        for light, dark in zip(old, new):
+            if light > 200:
+                white += 1
+                black += dark < 40
+    return black / white if white else 0.0
+
+
+def geometry_counters(source, destination, tessdata, scan):
+    """Counters for a PDF or scan whose output is an image: every occurrence is located on the source page
+    (text layer, or OCR for a scan) and counts as hidden when its background turned black in the output."""
+    with pymupdf.open(source) as opened:
+        data = opened.tobytes() if opened.is_pdf else opened.convert_to_pdf()
+    original, output = pymupdf.open("pdf", data), pymupdf.open(destination)
+    if len(original) != len(output):
+        return None
+    pages = list(zip(original, output))
+    layers = [page.get_textpage_ocr(language="ces", tessdata=ocr_path(tessdata), dpi=300, full=True) if scan
+              else page.get_textpage() for page, _ in pages]
+    shields = [[] for _ in pages]  # boxes of protected text, where a matching address part is no leak
+
+    def boxes(text, cased):
+        found = []
+        for index, ((page, result), layer) in enumerate(zip(pages, layers)):
+            for rect in page.search_for(text, textpage=layer):
+                shown = fold(layer.extractTextbox(rect)) if cased and not scan else fold(text)
+                if fold(text) in shown:
+                    found.append((index, rect))
+        return found
+
+    def count_protected(text, wanted):
+        found = boxes(text, True)[:wanted]
+        for index, rect in found:
+            shields[index].append(rect)
+        hidden = sum(covered(*pages[index], rect) > 0.15 for index, rect in found)
+        return len(found), len(found) - hidden
+
+    def count_part(kind, part, wanted):
+        found = [(index, rect) for index, rect in boxes(part, kind in CASED)
+                 if not any(abs(rect & shield) > 0.5 * abs(rect) for shield in shields[index])][:wanted]
+        return sum(covered(*pages[index], rect) < 0.85 for index, rect in found), len(found)
+
+    return count_protected, count_part
+
+
 def new_totals():
     return dict(items=collections.Counter(), leaked=collections.Counter(), unverifiable=collections.Counter(),
                 protected=0, protected_hidden=0, protected_unverifiable=0)
@@ -142,9 +207,12 @@ def run_case(corpus, case, documents, tessdata):
             if destination is None:
                 results[document["file"]] = (reason_code(reason) if reason else "skipped", None)
                 continue
-            original = (read_ocr(source, tessdata) if tessdata and source.suffix.lower() == ".pdf" and raster(destination)
-                        else read(source, tessdata))
-            leaked = evaluate(document, original, read(destination, tessdata), totals)
+            counters = None
+            if tessdata and raster(destination) and document["format"] in {"pdf", "scan_pdf", "tiff"}:
+                counters = geometry_counters(source, destination, tessdata, document["format"] != "pdf")
+            if counters is None:
+                counters = text_counters(read(source, tessdata), read(destination, tessdata))
+            leaked = evaluate(document, *counters, totals)
             results[document["file"]] = (None, leaked)
     return totals, results
 
