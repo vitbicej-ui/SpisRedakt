@@ -89,6 +89,17 @@ class CzechRegisterTests(unittest.TestCase):
         self.assertEqual(reason_code(caught.exception), "form_fields_missing")
         self.assertNotIn("anonymizer", advice(caught.exception).lower())
 
+    def test_citing_the_title_in_a_letter_is_released(self):
+        source = self.root / "in.pdf"
+        with pdf.open() as document:
+            page = document.new_page()
+            page.insert_text((60, 70), "Soud žádá o výpis z evidence Rejstříku trestů povinného.", fontsize=11,
+                             fontname="cz", fontfile=face)
+            document.save(source)
+        documents.redact_pdf(source, self.root / "out.pdf", Rules(), TESSDATA)
+        with pdf.open(self.root / "out.pdf") as result:
+            self.assertEqual(len(result), 1)
+
     def test_unredacted_field_holds_the_file(self):
         source = self.root / "in.pdf"
         make_pdf(source, "columns", False)

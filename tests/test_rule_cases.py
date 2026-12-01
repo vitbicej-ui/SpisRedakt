@@ -140,6 +140,17 @@ class RuleCaseTests(unittest.TestCase):
                    "Dlužník": "OSOBA", "Jméno povinného": "OSOBA", "Bankovní účet": "UCET"}
         self.assertEqual({header: column_kind(header) for header in headers}, headers)
 
+    def test_many_learned_addresses_stay_fast(self):
+        import time
+        rules = Rules()
+        for number in range(2000):
+            rules.learn_address(f"Ulice{number} {100 + number}/{number % 9 + 1}, 280 02 Kolín")
+        sentence = "Povinný zaplatí částku 12 000 Kč do 15 dnů od doručení."
+        started = time.perf_counter()
+        for _ in range(300):
+            rules.find(sentence)
+        self.assertLess(time.perf_counter() - started, 1.0)
+
     def test_web_address_is_skipped_in_technical_strings(self):
         rules = Rules()
         self.assertEqual([item.kind for item in rules.find("Podrobnosti: https://exekutor-vzor.cz/spis")], ["WEB"])

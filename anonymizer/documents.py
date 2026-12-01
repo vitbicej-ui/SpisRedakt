@@ -234,7 +234,9 @@ def form_areas(sources, width):
     """
     labelled = [forms.find_labels(forms.page_words(*source[:3])) for source in sources]
     found = set().union(*(forms.fields(labels) for labels in labelled))
-    if forms.TITLE.search(forms.fold(" ".join(source[0] for source in sources))):
+    text = forms.fold("\n".join(source[0] for source in sources))
+    # A title counts only as a heading (at the start of a line): a letter that cites it does not.
+    if any(forms.TITLE.match(line.strip()) for line in text.split("\n")) or forms.register_text(text):
         if not found:
             raise ValueError("Výpis z rejstříku trestů nebyl vydán: na stránce nebyla nalezena osobní pole.")
     elif len(found) < forms.DENSITY:

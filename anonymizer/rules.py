@@ -414,13 +414,12 @@ class Rules:
         identity = key(surface)
         source = r"[\W_]{1,3}".join(
             re.escape(re.sub(r"[aeiouy]+$", "", word) if len(word) > 4 else word) + r"[a-z]{0,3}" for word in words)
-        self.brands.setdefault(source, (re.compile(r"(?<![^\W_])" + source + r"(?![^\W_])"), identity, False,
-                                        "ORGANIZACE"))
+        head = re.sub(r"[aeiouy]+$", "", words[0]) if len(words[0]) > 4 else words[0]
+        self.add_brand(source, identity, False, "ORGANIZACE", head)
         brand = re.match(r"[\W_]*([^\W\d_]{3,}(?:-[^\W\d_]{2,})*)", core)
         if brand and brand[1].isupper() and len(words) > 1:
             source = re.escape(brand[1].translate(FOLD).lower())
-            self.brands.setdefault(source, (re.compile(r"(?<![^\W_])" + source + r"(?![^\W_])"), identity, True,
-                                            "ORGANIZACE"))
+            self.add_brand(source, identity, True, "ORGANIZACE", brand[1].translate(FOLD).lower())
 
     def learn_address(self, surface):
         """Remember the parts of an address before its PSČ ("K Lesu 730/3a", "Beroun-Město"), which stand
@@ -437,15 +436,21 @@ class Rules:
             if len(words) < 2 and not re.search(r"\d", part) and "-" not in part:
                 continue                   # a lone town name ("Kolín") is too common
             source = r"[\W_]{1,3}".join(map(re.escape, words))
-            self.brands.setdefault(source, (re.compile(r"(?<![^\W_])" + source + r"(?![^\W_])"), key(surface),
-                                            False, "ADRESA"))
+            self.add_brand(source, key(surface), False, "ADRESA", words[0])
+
+    def add_brand(self, source, identity, capitals, kind, head):
+        """Learn a name; ``head`` (its first word, folded) must appear in a text before the pattern runs."""
+        self.brands.setdefault(source, (re.compile(r"(?<![^\W_])" + source + r"(?![^\W_])"), identity, capitals,
+                                        kind, head))
 
     def brand_candidates(self, text):
         folded = text.translate(FOLD).lower()
         if not self.brands or len(folded) != len(text):
             return []
         found = []
-        for pattern, identity, capitals, kind in self.brands.values():
+        for pattern, identity, capitals, kind, head in self.brands.values():
+            if head not in folded:
+                continue  # a cheap test first: a long list of learned names must not cost a regex per name
             for match in pattern.finditer(folded):
                 shown = text[match.start():match.end()]
                 if shown[0].isupper() or shown[0].isdigit():
