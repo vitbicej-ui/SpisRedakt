@@ -35,6 +35,8 @@ RULES = {
     "SPZ": (r"(?:\bRZ|\bSPZ|\bEČV?|registrační[ \t]+značk\w+)\s*:?\s*"
             r"(\d[A-Z0-9]{1,2}[ \t]?[A-Z0-9]{4}|[A-Z]{2}[ \t-]?\d{3}[ \t-]?[A-Z]{2})\b"),
     "VIN": r"\b(?=[A-HJ-NPR-Z0-9]*\d)(?=[A-HJ-NPR-Z0-9]*[A-Z])[A-HJ-NPR-Z0-9]{17}\b",
+    # A bare Czech plate ("4L3 3702", "8P13531"): digit, letter, letter or digit, four digits; capitals only.
+    "SPZ2": r"(?<![\w/-])\d[A-Z][A-Z0-9][ \t]?\d{4}(?![\w/])",
     "DIC": r"\b(?:CZ|SK)\d{8,10}\b",
     # Passport and ID card also without a colon ("Preukaz č. AB123456"); the number must contain a digit.
     "DOKLAD2": (r"(?:(?:OP|(?i:pas|pasu|doklad|dokladu|průkaz|průkazu|preukaz|preukazu))\s*(?:(?i:č)\.\s*)?:?\s*)"
@@ -49,14 +51,14 @@ RULES = {
 }
 COMPILED = {kind: re.compile(pattern, re.IGNORECASE) for kind, pattern in RULES.items()}
 # Plates, VINs and document numbers are capitals: "op" or "rz" in a sentence is a word.
-for _kind in ("DOKLAD2", "SPZ", "VIN"):
+for _kind in ("DOKLAD2", "SPZ", "SPZ2", "VIN"):
     COMPILED[_kind] = re.compile(RULES[_kind])
 WHITESPACE = re.compile(r"\s")
 LETTER_INITIAL = re.compile(r"\w\.")
 INITIALS = re.compile(r"((?:\w\. ?)+) (\S+)")
 EMAIL_RUN = re.compile(r"[\w.+-]+\Z")
 STRIPPED = {"IBAN", "RC", "RC_BARE", "RC_CTX", "TELEFON", "UCET", "UCET2", "NAROZENI"}
-KIND_OF = {"RC_BARE": "RC", "RC_CTX": "RC", "UCET2": "UCET", "DOKLAD2": "DOKLAD"}
+KIND_OF = {"RC_BARE": "RC", "RC_CTX": "RC", "UCET2": "UCET", "DOKLAD2": "DOKLAD", "SPZ2": "SPZ"}
 NON_DIGIT = re.compile(r"\D")
 # OCR often reads "@" as "©" or "®" (and may add a stray letter after it); "(at)" is a common spelling.
 # "@" as OCR reads it: ©, ®, "(at)", "[at]", or "(A"/"(a"/"(@" with blanks or a line break around it
@@ -233,7 +235,7 @@ SCANNERS = {
     "DOKLAD2": lambda text: anchored(COMPILED["DOKLAD2"], DOKLAD2_START, text),
     "DS": lambda text: anchored(COMPILED["DS"], DS_START, text),
     "WEB": lambda text: web_matches(text) if "." in text else (),
-    **{kind: (lambda text, kind=kind: COMPILED[kind].finditer(text)) for kind in ("UCET2", "VIN")},
+    **{kind: (lambda text, kind=kind: COMPILED[kind].finditer(text)) for kind in ("UCET2", "SPZ2", "VIN")},
 }
 
 

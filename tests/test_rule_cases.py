@@ -87,6 +87,16 @@ class RuleCaseTests(unittest.TestCase):
         first, second = rules.replace(sentences[0])[0], rules.replace(sentences[1])[0]
         self.assertEqual(first.split(",")[0].split()[-1], second.split()[1])
 
+    def test_bare_plate_and_plate_columns(self):
+        from anonymizer.czech import column_kind
+        for sentence, plate in (("Vozidlo 4L3 3702 je zapsáno.", "4L3 3702"), ("Značka 8P13531 vozidla.", "8P13531")):
+            self.assertEqual([(sentence[item.start:item.end], item.kind) for item in Rules().find(sentence)],
+                             [(plate, "SPZ")], sentence)
+        for sentence in ("Věc 120 EX 1234/24 a 1AB 2345/2020.", "Podle zákona č. 120/2001 Sb. a 1A 2345."):
+            self.assertEqual([item.kind for item in Rules().find(sentence) if item.kind == "SPZ"], [], sentence)
+        self.assertEqual([column_kind(header) for header in ("RZ", "Registrační značka", "Nar. / IČO")],
+                         ["SPZ", "SPZ", "NAROZENI"])
+
     def test_web_address_is_skipped_in_technical_strings(self):
         rules = Rules()
         self.assertEqual([item.kind for item in rules.find("Podrobnosti: https://exekutor-vzor.cz/spis")], ["WEB"])

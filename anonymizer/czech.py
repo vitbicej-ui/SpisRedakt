@@ -723,6 +723,7 @@ COLUMN_HEADERS = [(kind, re.compile(pattern, re.I)) for kind, pattern in (
     ("EMAIL", r"e-?mail(?:ová[ ]+adresa)?"),
     ("UCET", r"(?:číslo[ ]+)?(?:bankovního[ ]+)?(?:účet|účtu)|bankovní[ ]+spojení|iban"),
     ("ADRESA", r"(?:adresa(?:[ ]+(?:trvalého[ ]+)?(?:pobytu|bydliště))?|bydliště|trvalý[ ]+pobyt|bytem|doručovací[ ]+adresa)"),
+    ("SPZ", r"rz|spz|ečv?|registrační[ ]+značka(?:[ ]+vozidla)?"),
     ("OSOBA", r"jméno(?:[ ]+a[ ]+příjmení)?|příjmení(?:[ ]+a[ ]+jméno)?|celé[ ]+jméno|(?:jméno[ ]+)?(?:účastník|dědic|svědek|zákonný[ ]+zástupce)"),
 )]
 LABEL = re.compile(r"\[[A-Z_]+-\d+\]")
@@ -756,6 +757,9 @@ def column_kind(header):
     for kind, pattern in COLUMN_HEADERS:
         if pattern.fullmatch(text):
             return kind
+    if "/" in text:
+        # "Nar. / IČO": a column of two kinds of value takes the first kind that it names.
+        return next(filter(None, map(column_kind, text.split("/"))), None)
     return None
 
 
