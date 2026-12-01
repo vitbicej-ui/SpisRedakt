@@ -73,7 +73,7 @@ v „Exekutorský úřad Praha 5“. Neověřitelné výskyty (OCR je ve vstupu 
 6. z bodu 1 níže:
    - [x] obecná kontrola výstupu (2026-12-01): `documents.recheck` (OCR hotového obrazu, 2 kola dočernění, pak `pdf_residual_data`), test `tests/test_recheck.py`. Dev: JMENO 100 %, SPZ 42,9 %, bez úniku 13,5 %, skrytý chráněný text 11,4 %.
    - [x] český výpis z rejstříku trestů (2026-12-01, port udělal subagent): nový `anonymizer/forms.py` (jen české popisky, tolerance jedné chyby OCR), `documents.form_areas` (stránka s nadpisem výpisu nebo ≥ 6 popisky → černí se pruhy hodnot; nadpis bez popisků → `form_fields_missing`), `recheck(form=True)` → `form_field_unredacted`, Markdown výpis vynechá (`withheld_cz_register`). Slovenská cesta beze změny a běží dřív. Nepřeneseno: `graphic_blocks`, `form_needs_ocr`, rozšířené pruhy, `remember_literal`. Test `tests/test_cz_register.py`. Celá sada 288 OK, snímek beze změny, dev beze změny.
-7. [~] iterace podle dev, od kategorie s nejnižším recallem
+7. [~] iterace podle dev (zastaveno, viz „Výsledek iterace a ZASTAVENÍ“), od kategorie s nejnižším recallem
    - [x] SPZ (2026-12-01): holá značka `SPZ2`, sloupce `RZ`/`SPZ`/`Registrační značka`, nadpis s lomítkem (`Nar. / IČO`). Dev: SPZ 42,9 → 100 %, NAROZENI 87,6 → 100 %, bez úniku 21,9 %.
    - [x] ADRESA (2026-12-01): `czech.POSTAL`, `CITY_FULL`, `LINE_STREET`, `ADDRESS_TAIL`, `EXTRA_ADDRESS` (blok s PSČ, samotné PSČ s obcí, `č. p.`, katastrální území/obec), ulice s předložkou K/U/V/S/Z/O. Test stability: hashe obnoveny (zlepšení). Dev: ADRESA 51,6 → 93,8 %, PO:ADRESA a PO:ICO 100 %, bez úniku 21,9 → 81,2 %, skrytý chráněný text 11,7 %.
    - [x] Oprava měření (2026-12-01, `078b4ac`, `47ce030`): u PDF/skenů vydaných jako obraz se každý výskyt najde ve vstupu (textová vrstva, u skenů OCR vstupu) a jako skrytý se počítá, když jsou ve výstupu sloupce pixelů jeho rámečku plně černé (≥ 90 % výšky). Dřívější porovnání OCR vstupu a výstupu chybovalo kvůli šumu OCR u začernění. Výchozí stav je nutné přeměřit touto metodou (worktree na `04b212d` + aktuální `scripts/evaluate_cs.py`).
@@ -81,6 +81,44 @@ v „Exekutorský úřad Praha 5“. Neověřitelné výskyty (OCR je ve vstupu 
    - [x] Naučené části adres (2026-12-01): `Rules.learn_address` (části před PSČ, ne obec za PSČ, ne jednoslovná obec, bez PSČ jen ulice s číslem a ne `Praha 5`), `czech.OFFICE_BEFORE` ořízne obec úřadu z FREE_ADDRESS. **Dev: vydáno 96/96, bez úniku 92/96 (95,8 %), ADRESA 98,6 %, ostatní druhy 100 %, skrytý chráněný text 2,3 %.**
    - Stav dev po `47ce030`: vydáno 92/96, **bez úniku 81/96 (84,4 %)**, ADRESA 95,6 % (12 úniků), PO:ICO 98,1 %, ostatní druhy 100 %, skrytý chráněný text 4,2 %. Zbývá: víceodstavcové adresní bloky v DOCX (ulice a část obce v samostatných odstavcích), OCR šum ve skenech.
 Sledování složek odloženo do BACKLOG.md.
+
+## Výsledek iterace a ZASTAVENÍ (2026-12-01, `492a94f` + nadpisy sloupců)
+
+Měřeno opravenou metodou (`47ce030`; výchozí stav přeměřen stejnou metodou na `04b212d`).
+
+| druh / ukazatel | dev výchozí | dev nyní | **test výchozí** | **test nyní** | práh |
+|---|---|---|---|---|---|
+| vydáno | 92/96 | 96/96 | 96/96 | 96/96 | – |
+| **vydáno bez úniku** | 7,3 % | **95,8 %** | 5,2 % | **54,2 %** | ≥ 90 % |
+| JMENO | 98,8 % | 100 % | 98,5 % | 98,5 % | ≥ 97 % |
+| ADRESA | 40,4 % | 98,6 % | 21,6 % | **89,2 %** | ≥ 97 % |
+| RC | 100 % | 100 % | 100 % | 100 % | ≥ 99 % |
+| NAROZENI | 87,5 % | 100 % | 93,3 % | **93,3 %** | ≥ 99 % |
+| TELEFON | 100 % | 100 % | 91,8 % | **91,8 %** | ≥ 99 % |
+| EMAIL / UCET / IBAN / DOKLAD | 100 % | 100 % | 100 % | 100 % | ≥ 99 % |
+| SPZ | 43,8 % | 100 % | 80,0 % | 100 % | – |
+| firmy: FIRMA / IČO / sídlo | 70 / 79 / 71 % | 100 / 100 / 100 % | 79 / 90 / 44 % | 100 / 90 / 94 % | – |
+| zbytečně skrytý chráněný text | 4,0 % | 2,3 % | 3,7 % | **5,3 %** | ≤ 5 % |
+
+Test podle formátu (dokumentů / bez úniku): DOCX 27/14, PDF 32/19, sken PDF 12/11, TIFF 11/8, **XLSX 8/0, EML 6/0**.
+Test, úniky podle formátu a druhu (jen počty): EML TELEFON 9; DOCX ADRESA 11, JMENO 5, NAROZENI 1; PDF ADRESA 10, JMENO 3;
+XLSX ADRESA 6, NAROZENI 2; TIFF ADRESA 1, JMENO 1, NAROZENI 1; sken PDF ADRESA 1.
+
+**Proč zastaveno:** dev je nasycený (95,8 % bez úniku, všechny druhy nad prahem), ale na testu zůstávají pod prahem
+ADRESA, NAROZENI, TELEFON a skrytý text. Test má záměrně jiné formulace a šablony, takže dev už nedává signál, co opravit.
+Další pokrok by vyžadoval buď pohled na jednotlivé chyby testu (zakázáno), nebo plošné začerňování (zakázáno).
+Obecné sondy z vlastních syntetických vět (telefony, data narození, adresy, e-maily s citací, přílohy TXT/PDF, HTML část)
+žádnou další mezeru nenašly. NAROZENI, TELEFON a JMENO mají na testu přesně stejné počty úniků jako ve výchozím stavu
+a všechny úniky telefonu jsou v EML (6 ze 6 e-mailů), což může ukazovat i na systematickou vlastnost (nebo chybu) korpusu
+nebo měření u EML a XLSX – neověřeno, protože by to znamenalo prohlížet jednotlivé testovací dokumenty.
+
+**Co by pomohlo (rozhodnutí uživatele):** (a) druhá nezávislá dev sada s dalšími formulacemi od nového subagenta (generátor
+ani test se nemění), (b) povolit kontrolu, zda úniky EML/XLSX na testu nejsou chybou korpusu či měření (bez ladění pravidel
+podle nich), (c) jiný postup podle uživatele.
+
+VERSION zůstává 0.9.0: kritérium 1.0.0 není splněno.
+
+**Neřešené:** viz výše; dále sledování složek (BACKLOG), `graphic_blocks`/`form_needs_ocr` ze staré větve, slovenština (dle zadání).
 
 ## Kde jsme (2026-11-30)
 
