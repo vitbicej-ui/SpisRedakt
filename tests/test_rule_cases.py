@@ -106,6 +106,9 @@ class RuleCaseTests(unittest.TestCase):
             "svědka, bytem Výstavní 12 – Žabovřesky, tel. neuveden": ["Výstavní 12 – Žabovřesky"],
             "Součástí je stavba: Vrdy, č. p. 62, rod. dům": ["Vrdy, č. p. 62"],
             "Katastrální území: Pardubice": ["Pardubice"],
+            "Exekutorský úřad Praha 5\nNa Rohu 12, 150 00 Praha 5": ["Na Rohu 12, 150 00 Praha 5"],
+            "zapsáno na LV č. 2103 pro katastrální\nuzemí Beroun, u Katastrálního úřadu": ["Beroun"],
+            "Lipova 1475/14c, 586.01 Jihlava\nB Nemovitosti": ["Lipova 1475/14c, 586.01 Jihlava"],
             "se sídlem Na Rohu 5, Kolín II, 280 02 Kolín, ve výši": ["Na Rohu 5, Kolín II, 280 02 Kolín"],
         }
         for sentence, wanted in cases.items():

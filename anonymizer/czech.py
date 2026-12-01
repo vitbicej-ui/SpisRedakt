@@ -390,14 +390,18 @@ POSTCODE = r"\d{3}[ \t]?\d{2}"
 # Address parts on one line: "Beroun-Město", "Kolín II", "Praha 4 – Nusle"; a PSČ with its town.
 LINE_CITY = rf"{CAP}(?:-{CAP})?(?:[ \t]+(?:(?:nad|pod|u|na|ve|v)[ \t]+)?{CAP}){{0,3}}"
 CITY_FULL = rf"{LINE_CITY}(?:[ \t]+(?:[IVX]{{1,4}}|\d{{1,2}})(?![\w/.]))?(?:[ \t]*[–-][ \t]*{LINE_CITY})?"
-POSTAL = rf"(?<![\d,.])\d{{3}}[ \t]?\d{{2}}[ \t]+(?!(?:Kč|Sb|EUR|CZK)\b){CITY_FULL}"
+POSTAL = rf"(?<![\d,.])\d{{3}}[ \t.]?\d{{2}}[ \t]+(?!(?:Kč|Sb|EUR|CZK)\b){CITY_FULL}"
 # A street without a cue starts with a capital ("Lipová", "K Lesu", "U Rybníka", "nám." only inside).
-LINE_STREET = (rf"(?:{CAP}|[KUVSZO](?=[ \t]+[{UPPER}])|[{UPPER}]\.)"
-               rf"(?:[ \t]+(?:{CAP}|[a-záčďéěíňóřšťúůýž]{{1,}}\.?)){{0,3}}")
-BLOCK_TAIL = rf"(?:[ \t]*[–-][ \t]*{LINE_CITY})?(?:[ \t]*[,\n][ \t\n]*(?!\d){CITY_FULL})?[ \t]*[,\n][ \t\n]*{POSTAL}"
+# Words of courts and offices never belong to a street ("Exekutorský úřad Praha 5" above an address).
+NOT_STREET = r"(?!(?i:exekutor|okresní|krajsk|obvodní|městsk|vrchní|nejvyšší|katastr|finanční|úřad|soud|pracovišt|správ|komor|kancelář|ministerstv|polici|odbor|odděl))"
+LINE_STREET = (rf"{NOT_STREET}(?:{CAP}|[KUVSZO](?=[ \t]+[{UPPER}])|[{UPPER}]\.)"
+               rf"(?:[ \t]+{NOT_STREET}(?:{CAP}|[a-záčďéěíňóřšťúůýž]{{1,}}\.?)){{0,3}}")
+# A town part between the street and the PSČ ("Beroun-Město", "Kolín II"), never ending with a number.
+MIDDLE = rf"{LINE_CITY}(?:[ \t]+[IVX]{{1,4}}(?!\w))?(?:[ \t]*[–-][ \t]*{LINE_CITY})?"
+BLOCK_TAIL = rf"(?:[ \t]*[–-][ \t]*{LINE_CITY})?(?:[ \t]*[,\n][ \t\n]*{MIDDLE})?[ \t]*[,\n][ \t\n]*{POSTAL}"
 # After the house number: "– Žabovřesky", then a town part followed by a PSČ, a PSČ and town, or ", Kolín".
 ADDRESS_TAIL = (rf"(?:[ \t]*[–-][ \t]*{LINE_CITY})?"
-                rf"(?:(?:[ \t]*[,\n][ \t\n]*(?!\d){CITY_FULL})?[ \t]*[,\n][ \t\n]*{POSTAL}|[ \t]*,[ \t]*{CITY_FULL})?")
+                rf"(?:(?:[ \t]*[,\n][ \t\n]*{MIDDLE})?[ \t]*[,\n][ \t\n]*{POSTAL}|[ \t]*,[ \t]*{CITY_FULL})?")
 ADDRESS_CUE = re.compile(r"\b(?:bytem|bydlí(?:cí)?|sídlem|trval(?:ý pobyt|e bytem)|(?:doručovací )?adresa)\b[ \t\n]*:?[ \t\n]*", re.I)
 ADDRESS = re.compile(rf"(?:{STREET}{SPACE}{NUMBER}{ADDRESS_TAIL}|{CITY}[ \t\n]*,[ \t\n]*{STREET}{SPACE}{NUMBER}|{CITY}{SPACE}{NUMBER})(?=$|[\s,.;)])")
 # A town alone after a cue of living somewhere ("bydlí v Kolíně", "zdržuje se v Hradci Králové", "bytem Kolín,").
@@ -413,7 +417,7 @@ EXTRA_ADDRESS = [re.compile(pattern, re.M) for pattern in (
     rf"(?<!\w){LINE_STREET}[ \t]+{NUMBER}{BLOCK_TAIL}(?=$|[\s,.;)])",
     rf"{POSTAL}(?=$|[\s,.;)])",
     rf"(?<!\w){LINE_CITY},[ \t]*č\.[ \t]*p\.[ \t]*\d{{1,5}}(?!\d)",
-    rf"(?i:katastrální[ \t]+území|obec)[ \t]*:[ \t]*((?-i:{CITY_FULL}))",
+    rf"(?:(?i:katastrální[ \t\n]+[uú]zem[íi]|k\.[ \t]*ú\.)[ \t]*:?|(?i:obec)[ \t]*:)[ \t\n]*((?-i:{CITY_FULL}))",
 )]
 BIRTH = re.compile(r"\b(?:nar(?:ozen(?:ý|á|ého|é|ému|ou)?)?\.?|datum[ \t\n]+narození|dat\.[ \t\n]*nar\.)[ \t\n]*:?[ \t\n]*(?:dne[ \t\n]+)?(\d{1,2})\.[ \t\n]*(\d{1,2})\.[ \t\n]*(\d{4})(?!\d)", re.I)
 CASE = re.compile(r"(?:sp\.[ \t\n]*zn\.|č\.[ \t\n]*j\.|spisová značka|číslo jednací)[ \t\n]*:?[ \t\n]*((?:\d{1,4}[ \t\n]+)?[A-ZČŘŠŽ][A-Za-zČŘŠŽčřšž]{0,7}[ \t\n]*\d{1,6}/\d{2,4}(?:-\d+)?)")
