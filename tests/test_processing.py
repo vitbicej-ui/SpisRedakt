@@ -1429,17 +1429,18 @@ class ProcessingTests(unittest.TestCase):
         self.assertEqual(len(text), 81225)
         replaced, count = Rules().replace(text)
         # 2193 -> 2268 when companies were learned across texts ("Zkušební Leasing ve věci rozhodl"
-        # after "Zkušební Leasing s.r.o.") and leading words were trimmed ("uvedl, že ALFA s.r.o.").
+        # after "Zkušební Leasing s.r.o.") and leading words were trimmed ("uvedl, že ALFA s.r.o."). The hashes
+        # changed again when streets with "U"/"K" and a trailing district number ("Praha 1") joined addresses.
         self.assertEqual(count, 2268)
         self.assertEqual(hashlib.sha256(replaced.encode()).hexdigest(),
-                         "be54e0246dcca6cb77f12d104abde02fa966a679f52f26ec65b9e3335b2c9bdb")
+                         "5176bf0fc97dfb4263c946d8c4eb658d193edb952fb23cf28a3634b85e863ad6")
         # Paragraph by paragraph with one shared Rules, as the Office formats do. The hash changed
         # when bare surnames became replaceable (14 lines "... také Bílá J." now give the label
         # instead of "Bílá"); every other line, and the whole-text hash above, are unchanged.
         shared = Rules()
         pieces = [shared.replace(line)[0] for line in text.split("\n")]
         self.assertEqual(hashlib.sha256("\n".join(pieces).encode()).hexdigest(),
-                         "3a8d940d5208586062662072e20fa4822286bafc360590b866de137ca6cd2924")
+                         "197e3ef7d0609023e9e1ae93d42c7af831efeae06a302a2654a026e4b9c781a5")
         for kind in ("OSOBA", "ADRESA", "ORGANIZACE", "TELEFON", "EMAIL", "ICO", "SPIS", "RC", "UCET", "IBAN",
                      "DIC", "DOKLAD", "NAROZENI", "OSOBNI_UDAJ"):
             self.assertRegex(replaced, rf"\[{kind}-\d+\]")

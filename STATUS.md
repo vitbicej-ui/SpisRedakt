@@ -75,6 +75,7 @@ v „Exekutorský úřad Praha 5“. Neověřitelné výskyty (OCR je ve vstupu 
    - [x] český výpis z rejstříku trestů (2026-12-01, port udělal subagent): nový `anonymizer/forms.py` (jen české popisky, tolerance jedné chyby OCR), `documents.form_areas` (stránka s nadpisem výpisu nebo ≥ 6 popisky → černí se pruhy hodnot; nadpis bez popisků → `form_fields_missing`), `recheck(form=True)` → `form_field_unredacted`, Markdown výpis vynechá (`withheld_cz_register`). Slovenská cesta beze změny a běží dřív. Nepřeneseno: `graphic_blocks`, `form_needs_ocr`, rozšířené pruhy, `remember_literal`. Test `tests/test_cz_register.py`. Celá sada 288 OK, snímek beze změny, dev beze změny.
 7. [~] iterace podle dev, od kategorie s nejnižším recallem
    - [x] SPZ (2026-12-01): holá značka `SPZ2`, sloupce `RZ`/`SPZ`/`Registrační značka`, nadpis s lomítkem (`Nar. / IČO`). Dev: SPZ 42,9 → 100 %, NAROZENI 87,6 → 100 %, bez úniku 21,9 %.
+   - [x] ADRESA (2026-12-01): `czech.POSTAL`, `CITY_FULL`, `LINE_STREET`, `ADDRESS_TAIL`, `EXTRA_ADDRESS` (blok s PSČ, samotné PSČ s obcí, `č. p.`, katastrální území/obec), ulice s předložkou K/U/V/S/Z/O. Test stability: hashe obnoveny (zlepšení). Dev: ADRESA 51,6 → 93,8 %, PO:ADRESA a PO:ICO 100 %, bez úniku 21,9 → 81,2 %, skrytý chráněný text 11,7 %.
 Sledování složek odloženo do BACKLOG.md.
 
 ## Kde jsme (2026-11-30)

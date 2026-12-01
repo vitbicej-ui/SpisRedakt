@@ -384,11 +384,22 @@ def family_findings(text, families, local, contexts=True):
 
 
 CITY = rf"(?:{CAP})(?:{SPACE}(?:(?:nad|pod|u|na|ve|v|a){SPACE})?{CAP}){{0,3}}"
-STREET = rf"(?:{CAP}|[A-ZÁČĎÉĚÍŇÓŘŠŤÚŮÝŽ]\.|[a-záčďéěíňóřšťúůýž]{{2,}})(?:{SPACE}(?:{CAP}|[a-záčďéěíňóřšťúůýž]{{1,}})){{0,3}}"
+STREET = rf"(?:{CAP}|[KUVSZO](?=[ \t]+[{UPPER}])|[A-ZÁČĎÉĚÍŇÓŘŠŤÚŮÝŽ]\.|[a-záčďéěíňóřšťúůýž]{{2,}})(?:{SPACE}(?:{CAP}|[a-záčďéěíňóřšťúůýž]{{1,}})){{0,3}}"
 NUMBER = r"\d{1,5}(?:/\d{1,4})?[a-z]?(?![\w/.]\d|\w)"
 POSTCODE = r"\d{3}[ \t]?\d{2}"
+# Address parts on one line: "Beroun-Město", "Kolín II", "Praha 4 – Nusle"; a PSČ with its town.
+LINE_CITY = rf"{CAP}(?:-{CAP})?(?:[ \t]+(?:(?:nad|pod|u|na|ve|v)[ \t]+)?{CAP}){{0,3}}"
+CITY_FULL = rf"{LINE_CITY}(?:[ \t]+(?:[IVX]{{1,4}}|\d{{1,2}})(?![\w/.]))?(?:[ \t]*[–-][ \t]*{LINE_CITY})?"
+POSTAL = rf"(?<![\d,.])\d{{3}}[ \t]?\d{{2}}[ \t]+(?!(?:Kč|Sb|EUR|CZK)\b){CITY_FULL}"
+# A street without a cue starts with a capital ("Lipová", "K Lesu", "U Rybníka", "nám." only inside).
+LINE_STREET = (rf"(?:{CAP}|[KUVSZO](?=[ \t]+[{UPPER}])|[{UPPER}]\.)"
+               rf"(?:[ \t]+(?:{CAP}|[a-záčďéěíňóřšťúůýž]{{1,}}\.?)){{0,3}}")
+BLOCK_TAIL = rf"(?:[ \t]*[–-][ \t]*{LINE_CITY})?(?:[ \t]*[,\n][ \t\n]*(?!\d){CITY_FULL})?[ \t]*[,\n][ \t\n]*{POSTAL}"
+# After the house number: "– Žabovřesky", then a town part followed by a PSČ, a PSČ and town, or ", Kolín".
+ADDRESS_TAIL = (rf"(?:[ \t]*[–-][ \t]*{LINE_CITY})?"
+                rf"(?:(?:[ \t]*[,\n][ \t\n]*(?!\d){CITY_FULL})?[ \t]*[,\n][ \t\n]*{POSTAL}|[ \t]*,[ \t]*{CITY_FULL})?")
 ADDRESS_CUE = re.compile(r"\b(?:bytem|bydlí(?:cí)?|sídlem|trval(?:ý pobyt|e bytem)|(?:doručovací )?adresa)\b[ \t\n]*:?[ \t\n]*", re.I)
-ADDRESS = re.compile(rf"(?:{STREET}{SPACE}{NUMBER}(?:[ \t\n]*,[ \t\n]*(?:{POSTCODE}{SPACE})?{CITY})?|{CITY}[ \t\n]*,[ \t\n]*{STREET}{SPACE}{NUMBER}|{CITY}{SPACE}{NUMBER})(?=$|[\s,.;)])")
+ADDRESS = re.compile(rf"(?:{STREET}{SPACE}{NUMBER}{ADDRESS_TAIL}|{CITY}[ \t\n]*,[ \t\n]*{STREET}{SPACE}{NUMBER}|{CITY}{SPACE}{NUMBER})(?=$|[\s,.;)])")
 # A town alone after a cue of living somewhere ("bydlí v Kolíně", "zdržuje se v Hradci Králové", "bytem Kolín,").
 TOWN = re.compile(
     rf"(?<!\w)(?:(?:bydl(?:í|ím|el|ela|eli|ící)|(?:se[ \t]+)?zdržuj(?:e|í|i)(?:[ \t]+se)?|pobýv(?:á|ám)|bytem|"
@@ -396,6 +407,14 @@ TOWN = re.compile(
     rf"přestěhoval[ai]?[ \t]+se)[ \t]+(?:(?:nyní|nově|momentálně|trvale)[ \t]+)?(?:v|ve|do)[ \t]+({CITY}(?:[ \t]+\d{{1,2}})?)"
     rf"|bytem[ \t]+({CITY})(?=[ \t]*[,;.)]|[ \t]*$))", re.M)
 FREE_ADDRESS = re.compile(rf"(?<!\w)(?:{CITY}[ \t\n]*,[ \t\n]*(?:{CAP}|[A-Z]\.){SPACE}(?:{CAP}{SPACE})?{NUMBER}|{CITY}{SPACE}{NUMBER}[ \t\n]*,[ \t\n]*(?:{POSTCODE}{SPACE})?{CITY})(?=$|[\s,.;)])")
+# Addresses without a cue: a street line followed by a PSČ (letter heads, address blocks), a PSČ with
+# its town, a building in a land register extract ("Vrdy, č. p. 62") and a cadastral area or town field.
+EXTRA_ADDRESS = [re.compile(pattern, re.M) for pattern in (
+    rf"(?<!\w){LINE_STREET}[ \t]+{NUMBER}{BLOCK_TAIL}(?=$|[\s,.;)])",
+    rf"{POSTAL}(?=$|[\s,.;)])",
+    rf"(?<!\w){LINE_CITY},[ \t]*č\.[ \t]*p\.[ \t]*\d{{1,5}}(?!\d)",
+    rf"(?i:katastrální[ \t]+území|obec)[ \t]*:[ \t]*((?-i:{CITY_FULL}))",
+)]
 BIRTH = re.compile(r"\b(?:nar(?:ozen(?:ý|á|ého|é|ému|ou)?)?\.?|datum[ \t\n]+narození|dat\.[ \t\n]*nar\.)[ \t\n]*:?[ \t\n]*(?:dne[ \t\n]+)?(\d{1,2})\.[ \t\n]*(\d{1,2})\.[ \t\n]*(\d{4})(?!\d)", re.I)
 CASE = re.compile(r"(?:sp\.[ \t\n]*zn\.|č\.[ \t\n]*j\.|spisová značka|číslo jednací)[ \t\n]*:?[ \t\n]*((?:\d{1,4}[ \t\n]+)?[A-ZČŘŠŽ][A-Za-zČŘŠŽčřšž]{0,7}[ \t\n]*\d{1,6}/\d{2,4}(?:-\d+)?)")
 # Case-law citations stay: they identify a public decision, not the parties.
@@ -614,6 +633,10 @@ def contextual_findings(text, known_surnames=(), families=(), contexts=True, giv
             yield *match.span(), "ADRESA", address_identity(match[0])
     for match in FREE_ADDRESS.finditer(text):
         yield *match.span(), "ADRESA", address_identity(match[0])
+    for pattern in EXTRA_ADDRESS:
+        for match in pattern.finditer(text):
+            group = 1 if match.lastindex else 0
+            yield *match.span(group), "ADRESA", address_identity(match[group])
     for match in TOWN.finditer(text):
         group = 1 if match[1] else 2
         yield *match.span(group), "ADRESA", address_identity(match[group])

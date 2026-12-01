@@ -97,6 +97,24 @@ class RuleCaseTests(unittest.TestCase):
         self.assertEqual([column_kind(header) for header in ("RZ", "Registrační značka", "Nar. / IČO")],
                          ["SPZ", "SPZ", "NAROZENI"])
 
+    def test_address_blocks_postcodes_and_parts(self):
+        cases = {
+            "bytem K Lesu 730/3a, Beroun-Město, 266 01 Beroun, k uspokojení": ["K Lesu 730/3a, Beroun-Město, 266 01 Beroun"],
+            "advokáta se sídlem jinde, 284 01 Kutná Hora, ev. č. ČAK 1": ["284 01 Kutná Hora"],
+            "Lipová 1475/14c\n586 01 Jihlava\nVÝZVA KE SPLNĚNÍ": ["Lipová 1475/14c\n586 01 Jihlava"],
+            "U Rybníka 214/26c\nKročehlavy\n272 01 Kladno\nŽaloba o zaplacení": ["U Rybníka 214/26c\nKročehlavy\n272 01 Kladno"],
+            "svědka, bytem Výstavní 12 – Žabovřesky, tel. neuveden": ["Výstavní 12 – Žabovřesky"],
+            "Součástí je stavba: Vrdy, č. p. 62, rod. dům": ["Vrdy, č. p. 62"],
+            "Katastrální území: Pardubice": ["Pardubice"],
+            "se sídlem Na Rohu 5, Kolín II, 280 02 Kolín, ve výši": ["Na Rohu 5, Kolín II, 280 02 Kolín"],
+        }
+        for sentence, wanted in cases.items():
+            found = [sentence[item.start:item.end] for item in Rules().find(sentence) if item.kind == "ADRESA"]
+            self.assertEqual(found, wanted, sentence)
+        for sentence in ("Částka 125 430,50 Kč a 12 345 Kč.", "Okresní soud v Kolíně, dne 12. 3. 2024.",
+                         "Podle zákona č. 120/2001 Sb. a 280 02 Kč."):
+            self.assertEqual([item.kind for item in Rules().find(sentence) if item.kind == "ADRESA"], [], sentence)
+
     def test_web_address_is_skipped_in_technical_strings(self):
         rules = Rules()
         self.assertEqual([item.kind for item in rules.find("Podrobnosti: https://exekutor-vzor.cz/spis")], ["WEB"])
