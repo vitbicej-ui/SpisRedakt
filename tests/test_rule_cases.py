@@ -106,6 +106,7 @@ class RuleCaseTests(unittest.TestCase):
             "svědka, bytem Výstavní 12 – Žabovřesky, tel. neuveden": ["Výstavní 12 – Žabovřesky"],
             "Součástí je stavba: Vrdy, č. p. 62, rod. dům": ["Vrdy, č. p. 62"],
             "Katastrální území: Pardubice": ["Pardubice"],
+            "Exekutorský úřad Jihlava, Jungmannova 1839/14, 586 01 Jihlava": ["Jungmannova 1839/14, 586 01 Jihlava"],
             "Exekutorský úřad Praha 5\nNa Rohu 12, 150 00 Praha 5": ["Na Rohu 12, 150 00 Praha 5"],
             "zapsáno na LV č. 2103 pro katastrální\nuzemí Beroun, u Katastrálního úřadu": ["Beroun"],
             "Lipova 1475/14c, 586.01 Jihlava\nB Nemovitosti": ["Lipova 1475/14c, 586.01 Jihlava"],
@@ -117,6 +118,17 @@ class RuleCaseTests(unittest.TestCase):
         for sentence in ("Částka 125 430,50 Kč a 12 345 Kč.", "Okresní soud v Kolíně, dne 12. 3. 2024.",
                          "Podle zákona č. 120/2001 Sb. a 280 02 Kč."):
             self.assertEqual([item.kind for item in Rules().find(sentence) if item.kind == "ADRESA"], [], sentence)
+
+    def test_address_parts_are_learned_across_paragraphs(self):
+        rules = Rules()
+        rules.find("Žalovaný Jan Novák, bytem\nK Lesu 730/3a\nBeroun-Město\n266 01 Beroun\nŽaloba o zaplacení")
+        for paragraph, part in (("K Lesu 730/3a", "K Lesu 730/3a"), ("Beroun-Město", "Beroun-Město")):
+            self.assertEqual([(paragraph[item.start:item.end], item.kind) for item in rules.find(paragraph)],
+                             [(part, "ADRESA")], paragraph)
+        # The town after the PSČ is not learned: it also names courts and offices.
+        self.assertEqual(rules.find("Beroun"), [])
+        rules.find("Doručujte na adresu Praha 5, Vás žádáme.")
+        self.assertEqual(rules.find("Exekutorský úřad Praha 5"), [])
 
     def test_web_address_is_skipped_in_technical_strings(self):
         rules = Rules()

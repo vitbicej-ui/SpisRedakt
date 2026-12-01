@@ -394,6 +394,8 @@ class Rules:
         known.add(surface)
         if kind == "ORGANIZACE":
             self.learn_company(surface)
+        if kind == "ADRESA":
+            self.learn_address(surface)
         if kind == "OSOBA":
             surname = surface_surname(surface)
             if surname:
@@ -412,23 +414,43 @@ class Rules:
         identity = key(surface)
         source = r"[\W_]{1,3}".join(
             re.escape(re.sub(r"[aeiouy]+$", "", word) if len(word) > 4 else word) + r"[a-z]{0,3}" for word in words)
-        self.brands.setdefault(source, (re.compile(r"(?<![^\W_])" + source + r"(?![^\W_])"), identity, False))
+        self.brands.setdefault(source, (re.compile(r"(?<![^\W_])" + source + r"(?![^\W_])"), identity, False,
+                                        "ORGANIZACE"))
         brand = re.match(r"[\W_]*([^\W\d_]{3,}(?:-[^\W\d_]{2,})*)", core)
         if brand and brand[1].isupper() and len(words) > 1:
             source = re.escape(brand[1].translate(FOLD).lower())
-            self.brands.setdefault(source, (re.compile(r"(?<![^\W_])" + source + r"(?![^\W_])"), identity, True))
+            self.brands.setdefault(source, (re.compile(r"(?<![^\W_])" + source + r"(?![^\W_])"), identity, True,
+                                            "ORGANIZACE"))
+
+    def learn_address(self, surface):
+        """Remember the parts of an address before its PSČ ("K Lesu 730/3a", "Beroun-Město"), which stand
+        alone when an address block is split into paragraphs. The town after the PSČ is not learned: it
+        also names courts and offices."""
+        parts = [part for part in re.split(r"[ \t]*[,\n][ \t\n]*", surface.strip()) if part]
+        postcode = next((index for index, part in enumerate(parts) if re.match(r"\d{3}[ \t.]?\d{2}\b", part)), None)
+        for index, part in enumerate(parts):
+            if postcode is not None and index > postcode or re.match(r"\d", part) or not part[0].isupper():
+                continue
+            if postcode is None and (not re.search(r"\d", part) or re.fullmatch(r"\w+ \d{1,2}", part)):
+                continue                   # without a PSČ only a street with a number is certain, not "Praha 5"
+            words = re.findall(r"[^\W_]+", part.translate(FOLD).lower())
+            if len(words) < 2 and not re.search(r"\d", part) and "-" not in part:
+                continue                   # a lone town name ("Kolín") is too common
+            source = r"[\W_]{1,3}".join(map(re.escape, words))
+            self.brands.setdefault(source, (re.compile(r"(?<![^\W_])" + source + r"(?![^\W_])"), key(surface),
+                                            False, "ADRESA"))
 
     def brand_candidates(self, text):
         folded = text.translate(FOLD).lower()
         if not self.brands or len(folded) != len(text):
             return []
         found = []
-        for pattern, identity, capitals in self.brands.values():
+        for pattern, identity, capitals, kind in self.brands.values():
             for match in pattern.finditer(folded):
                 shown = text[match.start():match.end()]
                 if shown[0].isupper() or shown[0].isdigit():
                     if not capitals or shown.isupper():
-                        found.append((match.start(), match.end(), "ORGANIZACE", identity))
+                        found.append((match.start(), match.end(), kind, identity))
         return found
 
     def given_identities(self):

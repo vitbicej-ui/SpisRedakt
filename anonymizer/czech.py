@@ -392,6 +392,7 @@ LINE_CITY = rf"{CAP}(?:-{CAP})?(?:[ \t]+(?:(?:nad|pod|u|na|ve|v)[ \t]+)?{CAP}){{
 CITY_FULL = rf"{LINE_CITY}(?:[ \t]+(?:[IVX]{{1,4}}|\d{{1,2}})(?![\w/.]))?(?:[ \t]*[–-][ \t]*{LINE_CITY})?"
 POSTAL = rf"(?<![\d,.])\d{{3}}[ \t.]?\d{{2}}[ \t]+(?!(?:Kč|Sb|EUR|CZK)\b){CITY_FULL}"
 # A street without a cue starts with a capital ("Lipová", "K Lesu", "U Rybníka", "nám." only inside).
+OFFICE_BEFORE = re.compile(r"(?i:úřad\w*|soud\w*|pracovišt\w*|správ\w*|pobočk\w*)[ \t]+\Z")
 # Words of courts and offices never belong to a street ("Exekutorský úřad Praha 5" above an address).
 NOT_STREET = r"(?!(?i:exekutor|okresní|krajsk|obvodní|městsk|vrchní|nejvyšší|katastr|finanční|úřad|soud|pracovišt|správ|komor|kancelář|ministerstv|polici|odbor|odděl))"
 LINE_STREET = (rf"{NOT_STREET}(?:{CAP}|[KUVSZO](?=[ \t]+[{UPPER}])|[{UPPER}]\.)"
@@ -636,7 +637,12 @@ def contextual_findings(text, known_surnames=(), families=(), contexts=True, giv
         if match:
             yield *match.span(), "ADRESA", address_identity(match[0])
     for match in FREE_ADDRESS.finditer(text):
-        yield *match.span(), "ADRESA", address_identity(match[0])
+        start = match.start()
+        if OFFICE_BEFORE.search(text, max(0, start - 30), start) and "," in match[0]:
+            # "Exekutorský úřad Jihlava, Jungmannova 12": the town belongs to the office, the street follows.
+            start = text.index(",", start) + 1
+            start += len(text[start:]) - len(text[start:].lstrip())
+        yield start, match.end(), "ADRESA", address_identity(text[start:match.end()])
     for pattern in EXTRA_ADDRESS:
         for match in pattern.finditer(text):
             group = 1 if match.lastindex else 0
