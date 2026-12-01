@@ -130,6 +130,16 @@ class RuleCaseTests(unittest.TestCase):
         rules.find("Doručujte na adresu Praha 5, Vás žádáme.")
         self.assertEqual(rules.find("Exekutorský úřad Praha 5"), [])
 
+    def test_more_birth_forms_and_column_headers(self):
+        from anonymizer.czech import column_kind
+        for sentence, date in (("narozena 3. 4. 1985 v Kolíně", "3. 4. 1985"), ("narozený/á: 3. 4. 1985", "3. 4. 1985"),
+                               ("narozen(a) 3. dubna 1985", "3. dubna 1985")):
+            self.assertEqual([(sentence[item.start:item.end], item.kind) for item in Rules().find(sentence)],
+                             [(date, "NAROZENI")], sentence)
+        headers = {"Narozen(a)": "NAROZENI", "Trvalé bydliště": "ADRESA", "Povinný": "OSOBA",
+                   "Dlužník": "OSOBA", "Jméno povinného": "OSOBA", "Bankovní účet": "UCET"}
+        self.assertEqual({header: column_kind(header) for header in headers}, headers)
+
     def test_web_address_is_skipped_in_technical_strings(self):
         rules = Rules()
         self.assertEqual([item.kind for item in rules.find("Podrobnosti: https://exekutor-vzor.cz/spis")], ["WEB"])

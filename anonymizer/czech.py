@@ -420,7 +420,7 @@ EXTRA_ADDRESS = [re.compile(pattern, re.M) for pattern in (
     rf"(?<!\w){LINE_CITY},[ \t]*č\.[ \t]*p\.[ \t]*\d{{1,5}}(?!\d)",
     rf"(?:(?i:katastrální[ \t\n]+[uú]zem[íi]|k\.[ \t]*ú\.)[ \t]*:?|(?i:obec)[ \t]*:)[ \t\n]*((?-i:{CITY_FULL}))",
 )]
-BIRTH = re.compile(r"\b(?:nar(?:ozen(?:ý|á|ého|é|ému|ou)?)?\.?|datum[ \t\n]+narození|dat\.[ \t\n]*nar\.)[ \t\n]*:?[ \t\n]*(?:dne[ \t\n]+)?(\d{1,2})\.[ \t\n]*(\d{1,2})\.[ \t\n]*(\d{4})(?!\d)", re.I)
+BIRTH = re.compile(r"\b(?:nar(?:ozen(?:ý/á|á/ý|ý\(á\)|\(a\)|ý|á|a|ého|é|ému|ou|ým)?)?\.?|datum[ \t\n]+narození|dat\.[ \t\n]*nar\.)[ \t\n]*:?[ \t\n]*(?:dne[ \t\n]+)?(\d{1,2})\.[ \t\n]*(\d{1,2})\.[ \t\n]*(\d{4})(?!\d)", re.I)
 CASE = re.compile(r"(?:sp\.[ \t\n]*zn\.|č\.[ \t\n]*j\.|spisová značka|číslo jednací)[ \t\n]*:?[ \t\n]*((?:\d{1,4}[ \t\n]+)?[A-ZČŘŠŽ][A-Za-zČŘŠŽčřšž]{0,7}[ \t\n]*\d{1,6}/\d{2,4}(?:-\d+)?)")
 # Case-law citations stay: they identify a public decision, not the parties.
 # A citation is recognised by a cue in the same sentence ("srov.", "viz",
@@ -747,17 +747,17 @@ SLOVAK_FIELD = re.compile(
 # Column headers whose cells hold one structured value each. Headers must match
 # completely, so "Datum podpisu" or "Poznámka k telefonu" stay untouched.
 COLUMN_HEADERS = [(kind, re.compile(pattern, re.I)) for kind, pattern in (
-    ("NAROZENI", r"(?:datum|dat\.)[ ]*(?:narození|nar\.?)|narozen[aáý]?|nar\.|datum a místo narození"),
+    ("NAROZENI", r"(?:datum|dat\.)[ ]*(?:narození|nar\.?)|narozen(?:[aáý]|\(a\)|/a|/á|ý/á)?|nar\.|datum a místo narození"),
     ("RC", r"rodné[ ]+číslo|r\.?[ ]*č\.?"),
     ("ICO", r"ičo?|identifikační[ ]+číslo(?:[ ]+osoby)?"),
     ("DIC", r"dič|daňové[ ]+identifikační[ ]+číslo"),
     ("DOKLAD", r"(?:číslo|č\.)[ ]*(?:op|pasu|dokladu(?:[ ]+totožnosti)?|občanského[ ]+průkazu)|op|doklad(?:[ ]+totožnosti)?"),
     ("TELEFON", r"(?:mobilní[ ]+)?telefon(?:ní[ ]+číslo)?|tel\.?(?:[ ]*č\.)?|mobil"),
     ("EMAIL", r"e-?mail(?:ová[ ]+adresa)?"),
-    ("UCET", r"(?:číslo[ ]+)?(?:bankovního[ ]+)?(?:účet|účtu)|bankovní[ ]+spojení|iban"),
-    ("ADRESA", r"(?:adresa(?:[ ]+(?:trvalého[ ]+)?(?:pobytu|bydliště))?|bydliště|trvalý[ ]+pobyt|bytem|doručovací[ ]+adresa)"),
+    ("UCET", r"(?:číslo[ ]+)?(?:bankovního[ ]+)?(?:účet|účtu)|bankovní[ ]+(?:spojení|účet)|iban"),
+    ("ADRESA", r"(?:adresa(?:[ ]+(?:trvalého[ ]+)?(?:pobytu|bydliště))?|bydliště|trvalé[ ]+bydliště|místo[ ]+trvalého[ ]+pobytu|trvalý[ ]+pobyt|bytem|doručovací[ ]+adresa)"),
     ("SPZ", r"rz|spz|ečv?|registrační[ ]+značka(?:[ ]+vozidla)?"),
-    ("OSOBA", r"jméno(?:[ ]+a[ ]+příjmení)?|příjmení(?:[ ]+a[ ]+jméno)?|celé[ ]+jméno|(?:jméno[ ]+)?(?:účastník|dědic|svědek|zákonný[ ]+zástupce)"),
+    ("OSOBA", r"jméno(?:[ ]+a[ ]+příjmení)?|příjmení(?:[ ]+a[ ]+jméno)?|celé[ ]+jméno|(?:jméno[ ]+)?(?:účastník|dědic|svědek|zákonný[ ]+zástupce)|povinn[ýá]|dlužník|dlužnice|jméno[ ]+(?:povinného|povinné|dlužníka)"),
 )]
 LABEL = re.compile(r"\[[A-Z_]+-\d+\]")
 # "Label: value" at the start of a line or after a semicolon, e.g. in forms
