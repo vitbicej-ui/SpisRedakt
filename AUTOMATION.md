@@ -19,3 +19,7 @@ Plánovaný běh Codexu vyžaduje nastavení v GitHubu a API klíč. Tato verze 
 Další vývoj řídí agent `orchestrator` (`.claude/agents/orchestrator.md`, model Opus) podle `BACKLOG.md`. Implementaci deleguje na agenty `developer` (`.claude/agents/developer.md`, model Sonnet), kontroluje jejich práci, spouští testy a commituje do pracovní větve. Nic neslučuje a nevydává. Položky označené `[?]` čekají na rozhodnutí člověka. Ruční spuštění: `claude --agent orchestrator`.
 
 Pověření vlastníka z 24. 11. 2026: orchestrátor smí předat produktová a návrhová rozhodnutí u položek `[?]` agentu Opus (extra high). Rozhodnutí se zapisuje do `BACKLOG.md` a `PREDANI-VYVOJE.md`. Rozhodovatel nesmí schválit změnu workflow, oprávnění, novou závislost, snížení bezpečnosti, sloučení do main, štítek ani vydání.
+
+## Pověření vlastníka (24. 11. 2026)
+
+Produktová a návrhová rozhodnutí u položek `[?]` v BACKLOG.md smí z pověření vlastníka udělat agent Opus (extra high). Nesmí schválit změnu workflow, oprávnění, novou závislost, snížení bezpečnosti, sloučení do main, štítek ani vydání; ty zůstávají pro člověka.
